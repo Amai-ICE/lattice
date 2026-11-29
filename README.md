@@ -35,19 +35,19 @@ observes what AE2 is doing and reads machine state. The only action button is **
 
 ## Requirements
 
-- Minecraft **1.20.1**, Forge **47.1+**
-- Applied Energistics 2 **15.2+** (tested with 15.4.12 and Star Technology's AE2 build)
+- Minecraft **1.21.1**, NeoForge **21.1.248+**, Java **21**
+- Applied Energistics 2 **19.2.20+** (19.2.x)
 - Optional: EMI (recipe box in the machine panel, hides its panel while the tree is open), GregTech CEu Modern
 
 ## Install
 
-Put the jar in the `mods` folder of **the server and every client**. Versions must match - a mismatch is
-reported when joining. In singleplayer, just install it on the client.
+For the tree view, put the same Lattice jar in the `mods` folder of **the server and each client using it**.
+In singleplayer, just install it on the client.
 
 ## Config
 
 - `config/ae2lattice-client.toml`: default view, animations, celebration (+ sound), highlight duration
-- `<world>/serverconfig/ae2lattice-server.toml`: how often open tree views are updated
+- `config/ae2lattice-server.toml`: how often open tree views are updated
 
 ## Building
 

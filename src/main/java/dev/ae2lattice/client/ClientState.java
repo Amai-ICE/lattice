@@ -5,6 +5,9 @@ import dev.ae2lattice.net.LatticeNetwork;
 import dev.ae2lattice.net.SnapshotData;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 public final class ClientState {
     public static final TreeModel MODEL = new TreeModel();
@@ -19,6 +22,10 @@ public final class ClientState {
     static SnapshotData.Finished lastFinished;
     private static String lastLogged = "";
 
+    public static void handleSnapshot(LatticeNetwork.SnapshotPacket packet, IPayloadContext context) {
+        accept(packet.data());
+    }
+
     public static void accept(SnapshotData data) {
         long now = Util.getMillis();
         receivedSinceSubscribe = true;
@@ -32,7 +39,9 @@ public final class ClientState {
 
     public static boolean serverHasLattice() {
         var conn = Minecraft.getInstance().getConnection();
-        return conn != null && LatticeNetwork.CHANNEL.isRemotePresent(conn.getConnection());
+        return conn != null
+                && NetworkRegistry.hasChannel(conn, LatticeNetwork.SubscribePacket.TYPE.id())
+                && NetworkRegistry.hasChannel(conn, LatticeNetwork.SnapshotPacket.TYPE.id());
     }
 
     public static void setSubscribed(boolean on) {
@@ -47,7 +56,7 @@ public final class ClientState {
             log("subscribing");
         }
         if (on || subscribed) {
-            LatticeNetwork.CHANNEL.sendToServer(new LatticeNetwork.SubscribePacket(on));
+            PacketDistributor.sendToServer(new LatticeNetwork.SubscribePacket(on));
         }
         subscribed = on;
         if (!on) {
@@ -61,7 +70,7 @@ public final class ClientState {
         if (!subscribed || !serverHasLattice()) return;
         receivedSinceSubscribe = false;
         subscribedAtMs = Util.getMillis();
-        LatticeNetwork.CHANNEL.sendToServer(new LatticeNetwork.SubscribePacket(true));
+        PacketDistributor.sendToServer(new LatticeNetwork.SubscribePacket(true));
     }
 
     private static void log(String state) {

@@ -68,8 +68,6 @@ final class SnapshotBuilder {
         d.remainingAmount = ja.ae2lattice$getRemainingAmount();
         var tt = logic.getElapsedTimeTracker();
         d.elapsedNanos = tt.getElapsedTime();
-        d.startItems = tt.getStartItemCount();
-        d.remainingItems = tt.getRemainingItemCount();
 
         boolean newView = sub.cpu.get() != cpu || sub.jobUid != jt.uid;
         if (newView || sub.structureVersion != jt.structureVersion) {
@@ -176,7 +174,7 @@ final class SnapshotBuilder {
 
     private static net.minecraft.network.chat.Component cpuName(CraftingCPUCluster c) {
         var n = c.getName();
-        return n != null ? n : net.minecraft.network.chat.Component.literal("another CPU");
+        return n != null ? n : net.minecraft.network.chat.Component.translatable("gui.ae2lattice.cpu.another");
     }
 
     /**

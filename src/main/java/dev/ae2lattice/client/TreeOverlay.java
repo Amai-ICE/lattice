@@ -4,6 +4,7 @@ import java.lang.ref.WeakReference;
 import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
@@ -13,6 +14,7 @@ import appeng.api.client.AEKeyRendering;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.AmountFormat;
 import appeng.client.gui.me.crafting.CraftingCPUScreen;
+import appeng.client.gui.style.Blitter;
 import appeng.menu.me.crafting.CraftingCPUMenu;
 import appeng.menu.me.crafting.CraftingStatusMenu;
 import dev.ae2lattice.LatticeConfig;
@@ -30,13 +32,14 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.bus.api.SubscribeEvent;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraftforge.eventbus.api.EventPriority;
+import net.neoforged.bus.api.EventPriority;
 
 /**
  * Draws the Lattice tree on top of AE2's crafting status screen. AE2's screen stays open underneath,
@@ -111,10 +114,10 @@ public final class TreeOverlay {
             bx = screen.width - 50;
             by = 2;
         }
-        e.addListener(Button.builder(Component.literal("Tree"), b -> setTreeMode(true))
+        e.addListener(Button.builder(text("toggle.tree"), b -> setTreeMode(true))
                 .bounds(bx, by, 44, 14)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(
-                        Component.literal("Show the Lattice crafting tree")))
+                        text("toggle.tree.tooltip")))
                 .build());
     }
 
@@ -216,8 +219,8 @@ public final class TreeOverlay {
         }
 
         int alpha = Math.max(4, (int) (fade * 255)) << 24;
-        String line1 = "✔ Crafted " + fmt(key, f.output().amount()) + "× " + key.getDisplayName().getString();
-        String line2 = "in " + fmtDuration(TimeUnit.NANOSECONDS.toMillis(f.elapsedNanos()));
+        String line1 = label("summary.crafted", fmt(key, f.output().amount()), key.getDisplayName());
+        String line2 = label("summary.elapsed", fmtDuration(TimeUnit.NANOSECONDS.toMillis(f.elapsedNanos())));
         g.drawString(font, line1, cx - font.width(line1) / 2, cy + (int) size / 2 + 10, alpha | 0x2E7D32, false);
         g.drawString(font, line2, cx - font.width(line2) / 2, cy + (int) size / 2 + 22, alpha | 0x555555, false);
     }
@@ -246,12 +249,12 @@ public final class TreeOverlay {
         var key = f.output().what();
         String name = key.getDisplayName().getString();
         long total = f.output().amount(), done = total - f.remaining();
-        String title = f.success() ? "✔ Crafted " + fmt(key, total) + "× " + name
-                : "✖ Cancelled: " + fmt(key, done) + " / " + fmt(key, total) + " " + name;
+        String title = f.success() ? label("summary.crafted", fmt(key, total), name)
+                : label("summary.cancelled", fmt(key, done), fmt(key, total), name);
         String[][] rows = {
-                { "Time", fmtDuration(TimeUnit.NANOSECONDS.toMillis(f.elapsedNanos())) },
-                { "Steps", String.valueOf(f.steps()) },
-                { "Machines used", String.valueOf(f.machines().size()) } };
+                { label("summary.time"), fmtDuration(TimeUnit.NANOSECONDS.toMillis(f.elapsedNanos())) },
+                { label("summary.steps"), String.valueOf(f.steps()) },
+                { label("summary.machines"), String.valueOf(f.machines().size()) } };
         int labelW = 0, valueW = 0;
         for (var r : rows) { labelW = Math.max(labelW, font.width(r[0])); valueW = Math.max(valueW, font.width(r[1])); }
         int iconArea = 56;
@@ -299,14 +302,14 @@ public final class TreeOverlay {
                     tip = List.of(m.name().copy().withStyle(ChatFormatting.WHITE),
                             Component.literal(m.pos().getX() + " " + m.pos().getY() + " " + m.pos().getZ())
                                     .withStyle(ChatFormatting.GRAY),
-                            Component.literal("Click to highlight").withStyle(ChatFormatting.DARK_GRAY));
+                            text("highlight.tooltip").withStyle(ChatFormatting.DARK_GRAY));
                 }
                 hits.add(new Hit(sx, ty, sx + 18, ty + 18,
                         () -> highlightAt(m.pos(), m.dimension(), m.name(), Screen.hasShiftDown()), null));
                 sx += 20;
             }
         }
-        String hint = "This CPU is free again · start a new craft or pick another CPU";
+        String hint = label("summary.free");
         g.drawString(font, hint, (gx0 + gx1 - font.width(hint)) / 2, y + h + 8, 0xFF707070, false);
         return tip;
     }
@@ -315,11 +318,11 @@ public final class TreeOverlay {
         var key = f.output().what();
         String name = key.getDisplayName().getString();
         if (f.success()) {
-            return "✔ Last job: crafted " + fmt(key, f.output().amount()) + "× " + name + " in "
-                    + fmtDuration(TimeUnit.NANOSECONDS.toMillis(f.elapsedNanos()));
+            return label("summary.last_crafted", fmt(key, f.output().amount()), name,
+                    fmtDuration(TimeUnit.NANOSECONDS.toMillis(f.elapsedNanos())));
         }
         long done = f.output().amount() - f.remaining();
-        return "✖ Last job cancelled: " + fmt(key, done) + " / " + fmt(key, f.output().amount()) + " " + name;
+        return label("summary.last_cancelled", fmt(key, done), fmt(key, f.output().amount()), name);
     }
 
     static void onSnapshot(SnapshotData d, boolean newJob) {
@@ -404,14 +407,14 @@ public final class TreeOverlay {
         Component title = title(model);
         g.drawString(font, title, mainX0 + 8, py0 + 7, 0xFF3F3F3F, false);
         int bx = px1 - 8;
-        bx = headerButton(g, font, bx, "Grid", mx, my, () -> setTreeMode(false),
-                List.of(Component.literal("Back to AE2's grid view")));
-        bx = headerButton(g, font, bx, "Fit", mx, my, () -> needFit = true,
-                List.of(Component.literal("Fit the whole tree in view (F)")));
+        bx = headerButton(g, font, bx, label("toggle.grid"), mx, my, () -> setTreeMode(false),
+                List.of(text("toggle.grid.tooltip")));
+        bx = headerButton(g, font, bx, label("fit"), mx, my, () -> needFit = true,
+                List.of(text("fit.tooltip")));
         if (screen instanceof CraftingCPUScreen<?> cs && model.hasJob) {
             CraftingCPUMenu menu = (CraftingCPUMenu) cs.getMenu();
-            headerButton(g, font, bx - 6, "Cancel", mx, my, menu::cancelCrafting,
-                    List.of(Component.literal("Cancel this crafting job (same as AE2's Cancel)")
+            headerButton(g, font, bx - 6, label("cancel"), mx, my, menu::cancelCrafting,
+                    List.of(text("cancel.tooltip")
                             .withStyle(ChatFormatting.RED)));
         }
 
@@ -433,8 +436,8 @@ public final class TreeOverlay {
         hoverPanel = null;
         g.enableScissor(gx0, gy0, gx1, gy1);
         if (!benchActive && !ClientState.serverHasLattice()) {
-            centered(g, font, "Lattice isn't installed on this server.", 0xFF8B0000);
-            centered2(g, font, "The tree needs the mod on both server and client.");
+            centered(g, font, label("empty.missing_server"), 0xFF8B0000);
+            centered2(g, font, label("empty.missing_server.hint"));
         } else if (!model.hasJob && celebrating != null && now - celebrateStart < CELEBRATE_MS) {
             drawCelebration(g, font, celebrating, now);
         } else if (!model.hasJob && ClientState.lastFinished != null) {
@@ -442,14 +445,14 @@ public final class TreeOverlay {
         } else if (!model.hasJob || model.nodes.isEmpty()) {
             if (!ClientState.receivedSinceSubscribe) {
                 boolean slow = now - ClientState.subscribedAtMs > 3000;
-                centered(g, font, "Waiting for the server…", 0xFF555555);
-                if (slow) centered2(g, font, "No data received yet. (If this stays, please send logs/latest.log)");
+                centered(g, font, label("empty.waiting"), 0xFF555555);
+                if (slow) centered2(g, font, label("empty.waiting.hint"));
             } else if (model.hasJob) {
-                centered(g, font, "The job has no steps to show yet…", 0xFF555555);
+                centered(g, font, label("empty.no_steps"), 0xFF555555);
             } else if (ClientState.lastEmptyReason == SnapshotData.EMPTY_NO_CPU) {
-                centered(g, font, "No crafting CPU selected.", 0xFF555555);
+                centered(g, font, label("empty.no_cpu"), 0xFF555555);
             } else {
-                centered(g, font, "This CPU isn't crafting anything right now.", 0xFF555555);
+                centered(g, font, label("empty.no_job"), 0xFF555555);
             }
         } else {
             List<Component>[] out = new List[1];
@@ -462,12 +465,12 @@ public final class TreeOverlay {
         // ---- legend
         int lx = gx0;
         int ly = py1 - 13;
-        lx = legend(g, font, lx, ly, C_CRAFT, "In machine");
-        lx = legend(g, font, lx, ly, C_QUEUED, "Queued");
-        lx = legend(g, font, lx, ly, C_SCHED, "To do");
-        lx = legend(g, font, lx, ly, C_AVAIL, "Ready in CPU");
-        legend(g, font, lx, ly, C_STALL, "Machine problem");
-        String hint = "Drag · Scroll · Click machine";
+        lx = legend(g, font, lx, ly, C_CRAFT, label("legend.active"));
+        lx = legend(g, font, lx, ly, C_QUEUED, label("legend.queued"));
+        lx = legend(g, font, lx, ly, C_SCHED, label("legend.pending"));
+        lx = legend(g, font, lx, ly, C_AVAIL, label("legend.ready"));
+        legend(g, font, lx, ly, C_STALL, label("legend.problem"));
+        String hint = label("controls.hint");
         g.drawString(font, hint, px1 - 8 - font.width(hint), ly, 0xFF606060, false);
 
         // ---- tooltips (header/sidebar hits first, then graph)
@@ -493,14 +496,14 @@ public final class TreeOverlay {
     }
 
     private static Component title(TreeModel model) {
-        var t = Component.literal("Crafting Status");
+        var t = text("status.title");
         var d = model.last;
         if (model.hasJob && d != null) {
             long now = Util.getMillis();
             long elapsedMs = TimeUnit.NANOSECONDS.toMillis(d.elapsedNanos) + (now - model.lastUpdateMs);
-            t.append(" · running " + fmtDuration(elapsedMs));
+            t.append(text("status.running", fmtDuration(elapsedMs)));
             if (model.anyProblem()) {
-                t.append(Component.literal("  ⚠ machine problem").withStyle(ChatFormatting.DARK_RED));
+                t.append(text("status.problem").withStyle(ChatFormatting.DARK_RED));
             }
         }
         return t;
@@ -578,7 +581,7 @@ public final class TreeOverlay {
         for (int i = 0; i < 3; i++) line(g, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], col);
         if (need > 0 && readable(0.55f)) {
             // label sits on this edge's own first segment, right after the source - never shared with another edge
-            String s = e.key.formatAmount(need, AmountFormat.SLOT) + " needed";
+            String s = label("edge.needed", e.key.formatAmount(need, AmountFormat.SLOT));
             float scale = 0.55f;
             float room = p[1][0] - p[0][0] - 6;
             if (font.width(s) * scale > room) s = e.key.formatAmount(need, AmountFormat.SLOT) + "×";
@@ -630,27 +633,27 @@ public final class TreeOverlay {
         List<String> lines = new ArrayList<>(3);
         if (n == model.root && model.last != null && model.last.finalOutput != null) {
             long total = model.last.finalOutput.amount();
-            lines.add("Done " + fmt(n.key, total - model.last.remainingAmount) + "/" + fmt(n.key, total));
+            lines.add(label("node.progress", fmt(n.key, total - model.last.remainingAmount), fmt(n.key, total)));
         } else if (ks != null && ks.stored() > 0) {
-            lines.add(fmt(n.key, ks.stored()) + " ready");
+            lines.add(label("node.ready", fmt(n.key, ks.stored())));
         }
         long inMachines = s != null ? s.inMachines() : ks != null ? ks.active() : 0;
         var problem = model.hasProblem(s) ? s.problem() : null;
-        if (problem != null) lines.add("§4" + problemText(problem));
-        else if (inMachines > 0 && st == Status.QUEUED) lines.add("§6" + fmt(n.key, inMachines) + " queued");
-        else if (inMachines > 0) lines.add("§2" + fmt(n.key, inMachines) + " in machine");
+        if (problem != null) lines.add("§4" + problemText(problem).getString());
+        else if (inMachines > 0 && st == Status.QUEUED) lines.add("§6" + label("node.queued", fmt(n.key, inMachines)));
+        else if (inMachines > 0) lines.add("§2" + label("node.active", fmt(n.key, inMachines)));
         // Measured fact for machines we can't read: how long since anything came back.
         if (problem == null && s != null && s.inMachines() > 0 && s.progressing() == null
                 && s.sinceOutputTicks() >= 600) {
-            lines.add("§6No output for " + fmtDuration(s.sinceOutputTicks() * 50L));
+            lines.add("§6" + label("node.no_output", fmtDuration(s.sinceOutputTicks() * 50L)));
         }
-        if (ks != null && ks.pending() > 0) lines.add("§6" + fmt(n.key, ks.pending()) + " to do");
+        if (ks != null && ks.pending() > 0) lines.add("§6" + label("node.pending", fmt(n.key, ks.pending())));
         if (lines.isEmpty()) {
-            if (!n.isLeaf()) lines.add("§8✔ Done");
+            if (!n.isLeaf()) lines.add("§8" + label("node.done"));
             // Nothing of this item is in the CPU, in machines or scheduled. Say what that actually means:
-            else if (model.consumersHaveRunsLeft(n)) lines.add("§6Waiting for more"); // needed, but none here yet
-            else if (model.consumersStillWorking(n)) lines.add("§8✔ All handed to next step");
-            else lines.add("§8✔ All used");
+            else if (model.consumersHaveRunsLeft(n)) lines.add("§6" + label("node.waiting")); // needed, but none here yet
+            else if (model.consumersStillWorking(n)) lines.add("§8" + label("node.handed_off"));
+            else lines.add("§8" + label("node.used"));
         }
         pose.pushPose();
         pose.translate(x + 23, y + 14, 0);
@@ -689,10 +692,12 @@ public final class TreeOverlay {
             g.renderItem(m.icon(), 0, 0);
             pose.popPose();
 
-            String status = chipStatus(m);
+            Component status = chipStatus(m);
             if (!forThisStep && m.state() == MachineState.WORKING) {
                 // our items may be sitting in it, but it's processing something else right now
-                status = s.inMachines() > 0 ? "§equeued" : "§7busy";
+                status = s.inMachines() > 0
+                        ? text("machine.queued").withStyle(ChatFormatting.YELLOW)
+                        : text("machine.busy").withStyle(ChatFormatting.GRAY);
             }
             String more = s.machines().size() > 1 ? " §e+" + (s.machines().size() - 1) : "";
             pose.pushPose();
@@ -744,12 +749,13 @@ public final class TreeOverlay {
         String statusLine = null;
         int statusColor = 0xFFFF7070;
         var problem = m.state().problem ? m : null;
-        if (problem != null) statusLine = "⚠ " + problemText(problem);
+        if (problem != null) statusLine = label("machine.warning", problemText(problem));
         else if (req.step().servedBy() != null) {
-            statusLine = "outputs go to " + req.step().servedBy().getString() + " first";
+            statusLine = label("machine.other_cpu", req.step().servedBy());
             statusColor = 0xFFFFE66D;
         } else if (m.target() == SnapshotData.Target.OTHER && m.state() == MachineState.WORKING) {
-            statusLine = "making " + (m.busyWith().isEmpty() ? "another recipe" : m.busyWith().getHoverName().getString());
+            var recipeName = m.busyWith().isEmpty() ? text("machine.another_recipe") : m.busyWith().getHoverName();
+            statusLine = label("machine.making", recipeName);
             statusColor = 0xFFFFE66D;
         }
         boolean bar = req.forThisStep() && m.state() == MachineState.WORKING && m.hasProgress();
@@ -785,7 +791,7 @@ public final class TreeOverlay {
             pose.pushPose();
             pose.translate(cx, cy + 6, 0);
             pose.scale(0.6f, 0.6f, 1);
-            g.drawString(font, "processing", 0, 0, 0xFF66BB6A, false);
+            g.drawString(font, label("machine.processing"), 0, 0, 0xFF66BB6A, false);
             pose.popPose();
             drawRow(g, font, recipe, cx + 52, cy, false);
             cy += SLOT + 4;
@@ -828,7 +834,7 @@ public final class TreeOverlay {
                 pose.pushPose();
                 pose.translate(gx, y, 0);
                 pose.scale(0.6f, 0.6f, 1);
-                g.drawString(font, gr.kind(), 0, 0, 0xFF888888, false);
+                g.drawString(font, text("inventory." + gr.kind()), 0, 0, 0xFF888888, false);
                 pose.popPose();
             }
             int sx = gx;
@@ -862,16 +868,20 @@ public final class TreeOverlay {
         g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xFF8B8B8B);
     }
 
-    private static void tank(GuiGraphics g, Font font, int x, int y, net.minecraftforge.fluids.FluidStack fluid, int cap) {
+    private static void tank(GuiGraphics g, Font font, int x, int y, net.neoforged.neoforge.fluids.FluidStack fluid, int cap) {
         g.fill(x, y, x + SLOT, y + SLOT, 0xFF555555);
         g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xFF222222);
-        int color = net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions.of(fluid.getFluid())
+        int color = net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(fluid.getFluid())
                 .getTintColor(fluid) | 0xFF000000;
         float frac = cap > 0 ? Math.min(1f, fluid.getAmount() / (float) cap) : 1f;
         int fh = Math.max(1, (int) ((SLOT - 2) * frac));
         g.fill(x + 1, y + SLOT - 1 - fh, x + SLOT - 1, y + SLOT - 1, color);
         int mb = fluid.getAmount();
-        String amt = mb >= 1000 ? (mb % 1000 == 0 ? (mb / 1000) + "B" : String.format("%.1fB", mb / 1000.0)) : mb + "";
+        String amt = String.valueOf(mb);
+        if (mb >= 1000) {
+            String buckets = mb % 1000 == 0 ? String.valueOf(mb / 1000) : String.format("%.1f", mb / 1000.0);
+            amt = label("units.buckets", buckets);
+        }
         var pose = g.pose();
         pose.pushPose();
         pose.translate(x + SLOT - 1 - font.width(amt) * 0.5f, y + SLOT - 5, 200);
@@ -889,26 +899,25 @@ public final class TreeOverlay {
         out.add(n.key.getDisplayName().copy().withStyle(ChatFormatting.WHITE));
         var ks = model.keys.get(n.key);
         if (ks != null) {
-            if (ks.stored() > 0) out.add(Component.literal(fmt(n.key, ks.stored()) + " ready").withStyle(ChatFormatting.GRAY));
-            if (ks.active() > 0) out.add(Component.literal(fmt(n.key, ks.active()) + " in machine").withStyle(ChatFormatting.GREEN));
-            if (ks.pending() > 0) out.add(Component.literal(fmt(n.key, ks.pending()) + " to do").withStyle(ChatFormatting.GOLD));
+            if (ks.stored() > 0) out.add(text("node.ready", fmt(n.key, ks.stored())).withStyle(ChatFormatting.GRAY));
+            if (ks.active() > 0) out.add(text("node.active", fmt(n.key, ks.active())).withStyle(ChatFormatting.GREEN));
+            if (ks.pending() > 0) out.add(text("node.pending", fmt(n.key, ks.pending())).withStyle(ChatFormatting.GOLD));
         }
         var s = model.state(n);
         if (s != null) {
             if (s.servedBy() != null) {
-                out.add(Component.literal("Waiting: AE2 gives these outputs to ").append(s.servedBy())
-                        .append(" first").withStyle(ChatFormatting.YELLOW));
+                out.add(text("node.other_cpu", s.servedBy()).withStyle(ChatFormatting.YELLOW));
             }
             if (s.inMachines() > 0 && s.sinceOutputTicks() >= 20) {
-                out.add(Component.literal("Last output: " + fmtDuration(s.sinceOutputTicks() * 50L) + " ago").withStyle(ChatFormatting.GRAY));
+                out.add(text("node.last_output", fmtDuration(s.sinceOutputTicks() * 50L)).withStyle(ChatFormatting.GRAY));
             }
             for (var m : s.machines()) {
                 if (model.hasProblem(s) && m.state().problem) {
-                    out.add(Component.literal("⚠ ").append(m.name()).append(": " + problemText(m)).withStyle(ChatFormatting.RED));
+                    out.add(text("node.machine_warning", m.name(), problemText(m)).withStyle(ChatFormatting.RED));
                 }
             }
         } else if (n.isLeaf() && n != model.root) {
-            out.add(Component.literal("Raw material, pulled from ME storage").withStyle(ChatFormatting.DARK_GRAY));
+            out.add(text("node.raw_material").withStyle(ChatFormatting.DARK_GRAY));
         }
         return out;
     }
@@ -918,45 +927,35 @@ public final class TreeOverlay {
         for (int i = 0; i < Math.min(5, ms.size()); i++) {
             var m = ms.get(i);
             out.add(m.name().copy().withStyle(i == 0 ? ChatFormatting.WHITE : ChatFormatting.GRAY));
-            out.add(Component.literal("  " + chipStatus(m)));
+            out.add(Component.literal("  ").append(chipStatus(m)));
             if (m.target() == SnapshotData.Target.OTHER && m.state() == MachineState.WORKING) {
-                var what = m.busyWith().isEmpty() ? Component.literal("other recipe") : m.busyWith().getHoverName();
-                out.add(Component.literal("  making ").append(what).withStyle(ChatFormatting.YELLOW));
+                var what = m.busyWith().isEmpty() ? text("machine.other_recipe") : m.busyWith().getHoverName();
+                out.add(text("machine.tooltip.making", what).withStyle(ChatFormatting.YELLOW));
             }
             if (m.reason() != null) out.add(Component.literal("  ").append(m.reason()).withStyle(ChatFormatting.RED));
-            out.add(Component.literal("  " + m.pos().getX() + ", " + m.pos().getY() + ", " + m.pos().getZ()
-                    + "  (" + m.dimension().getPath() + ")").withStyle(ChatFormatting.DARK_GRAY));
+            out.add(text("machine.tooltip.position", m.pos().getX(), m.pos().getY(), m.pos().getZ(),
+                    m.dimension().getPath()).withStyle(ChatFormatting.DARK_GRAY));
         }
-        if (ms.size() > 5) out.add(Component.literal("…and " + (ms.size() - 5) + " more").withStyle(ChatFormatting.DARK_GRAY));
-        out.add(Component.literal("Click to highlight").withStyle(ChatFormatting.DARK_GRAY));
+        if (ms.size() > 5) out.add(text("machine.more", ms.size() - 5).withStyle(ChatFormatting.DARK_GRAY));
+        out.add(text("highlight.tooltip").withStyle(ChatFormatting.DARK_GRAY));
         return out;
     }
 
     /** Short status text, straight from what the machine reports. */
-    private static String chipStatus(MachineInfo m) {
+    private static Component chipStatus(MachineInfo m) {
         return switch (m.state()) {
-            case WORKING -> m.isPercent() ? "§a" + m.progress() + "%" : m.maxProgress() > 0
-                    ? "§a" + secs(m.progress()) + " / " + secs(m.maxProgress()) + "s"
-                    : "§aworking";
-            case IDLE -> "§7idle";
-            case WAITING -> "§c" + problemText(m);
-            case SUSPENDED -> "§cswitched off";
-            case NO_FUEL -> "§cno fuel";
-            case OUTPUT_FULL -> "§coutput full";
-            case INPUT_FULL -> "§einput full";
-            case UNLOADED -> "§7not loaded";
-            case UNKNOWN -> "§7(no status)";
+            case WORKING -> (m.isPercent() ? text("units.percent", m.progress()) : m.maxProgress() > 0
+                    ? text("machine.progress", secs(m.progress()), secs(m.maxProgress()))
+                    : text("machine.state.working")).withStyle(ChatFormatting.GREEN);
+            case WAITING, SUSPENDED, NO_FUEL, OUTPUT_FULL -> problemText(m).copy().withStyle(ChatFormatting.RED);
+            case INPUT_FULL -> problemText(m).copy().withStyle(ChatFormatting.YELLOW);
+            case IDLE, UNLOADED, UNKNOWN -> problemText(m).copy().withStyle(ChatFormatting.GRAY);
         };
     }
 
-    private static String problemText(MachineInfo m) {
-        return switch (m.state()) {
-            case WAITING -> m.reason() != null ? m.reason().getString() : "waiting";
-            case SUSPENDED -> "switched off";
-            case NO_FUEL -> "no fuel";
-            case OUTPUT_FULL -> "output full";
-            default -> m.state().name().toLowerCase();
-        };
+    private static Component problemText(MachineInfo m) {
+        if (m.state() == MachineState.WAITING && m.reason() != null) return m.reason();
+        return text("machine.state." + m.state().name().toLowerCase(Locale.ROOT));
     }
 
     private static String secs(int ticks) {
@@ -1036,39 +1035,38 @@ public final class TreeOverlay {
         out.add(Component.literal(name));
         long kb = cpu.storage() / 1024;
         String storage = cpu.storage() % 1024 == 0 && kb > 0
-                ? (kb >= 1024 && kb % 1024 == 0 ? (kb / 1024) + "M" : kb + "k") : String.valueOf(cpu.storage());
-        out.add(Component.literal(storage).withStyle(s -> s.withColor(num))
-                .append(Component.literal(" Storage").withStyle(ChatFormatting.GRAY)));
+                ? (kb >= 1024 && kb % 1024 == 0 ? label("units.mega", kb / 1024) : label("units.kilo_binary", kb))
+                : String.valueOf(cpu.storage());
+        out.add(text("cpu.storage", Component.literal(storage).withColor(num)).withStyle(ChatFormatting.GRAY));
         if (cpu.coProcessors() > 0) {
-            out.add(Component.literal(String.valueOf(cpu.coProcessors())).withStyle(s -> s.withColor(num))
-                    .append(Component.literal(" Co-Processors").withStyle(ChatFormatting.GRAY)));
+            out.add(text("cpu.coprocessors", Component.literal(String.valueOf(cpu.coProcessors())).withColor(num))
+                    .withStyle(ChatFormatting.GRAY));
         }
         var job = cpu.currentJob();
         if (job != null) {
-            out.add(Component.literal("Crafting ").withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(fmt(job.what(), job.amount())).withStyle(s -> s.withColor(num)))
-                    .append(Component.literal(" ").append(job.what().getDisplayName()).withStyle(ChatFormatting.GRAY)));
-            out.add(Component.literal("Crafted ").withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(String.format("%.2f%%", cpu.progress() * 100)).withStyle(s -> s.withColor(bad)))
-                    .append(Component.literal(" in ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal(shortDuration(TimeUnit.NANOSECONDS.toMillis(cpu.elapsedTimeNanos())))
-                            .withStyle(s -> s.withColor(num))));
+            out.add(text("cpu.crafting", Component.literal(fmt(job.what(), job.amount())).withColor(num),
+                    job.what().getDisplayName()).withStyle(ChatFormatting.GRAY));
+            out.add(text("cpu.crafted", text("units.percent", String.format("%.2f", cpu.progress() * 100)).withColor(bad),
+                    Component.literal(shortDuration(TimeUnit.NANOSECONDS.toMillis(cpu.elapsedTimeNanos()))).withColor(num))
+                    .withStyle(ChatFormatting.GRAY));
         }
         return out;
     }
 
     private static String shortDuration(long ms) {
         long s = ms / 1000, h = s / 3600, m = (s / 60) % 60;
-        if (h > 0) return h + "h" + m + "m";
-        if (m > 0) return m + "m" + (s % 60) + "s";
-        return (s % 60) + "s";
+        if (h > 0) return label("units.hours_minutes", h, m);
+        if (m > 0) return label("units.minutes_seconds", m, s % 60);
+        return label("units.seconds", s % 60);
     }
 
     // ---- AE2's own CPU list, drawn exactly like appeng.client.gui.widgets.CPUSelectionList
     private static final net.minecraft.resources.ResourceLocation AE_STATES =
-            new net.minecraft.resources.ResourceLocation("ae2", "textures/guis/states.png");
-    private static final net.minecraft.resources.ResourceLocation CREATIVE_TABS =
-            new net.minecraft.resources.ResourceLocation("textures/gui/container/creative_inventory/tabs.png");
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/states.png");
+    private static final net.minecraft.resources.ResourceLocation SCROLLER =
+            net.minecraft.resources.ResourceLocation.withDefaultNamespace("container/creative_inventory/scroller");
+    private static final net.minecraft.resources.ResourceLocation SCROLLER_DISABLED =
+            net.minecraft.resources.ResourceLocation.withDefaultNamespace("container/creative_inventory/scroller_disabled");
     private static final int CPU_ROWS = 6, AE_TEXT = 0xFF404040, AE_SELECTED = 0x00B4D8;
     private static int cpuScroll;
     private static int cpuListX, cpuListY, cpuListW, cpuListH;
@@ -1100,7 +1098,7 @@ public final class TreeOverlay {
         cpuScroll = Math.max(0, Math.min(cpuScroll, hidden));
         int trackH = ry1 - ry0;
         int handleY = ry0 + (hidden == 0 ? 0 : (int) ((trackH - 15) * (cpuScroll / (float) hidden)));
-        g.blit(CREATIVE_TABS, tx0, handleY, hidden == 0 ? 244 : 232, 0, 12, 15, 256, 256);
+        g.blitSprite(hidden == 0 ? SCROLLER_DISABLED : SCROLLER, tx0, handleY, 12, 15);
 
         int x = rx0 + 1, y = ry0;
         int selected = sm.getSelectedCpuSerial();
@@ -1111,7 +1109,7 @@ public final class TreeOverlay {
             g.blit(AE_CPU_SELECTOR, x, y, 100, 0, 67, 22, 256, 256);
             RenderSystem.setShaderColor(1, 1, 1, 1);
 
-            String name = cpu.name() != null ? cpu.name().getString() : "CPU #" + cpu.serial();
+            String name = cpu.name() != null ? cpu.name().getString() : label("cpu.unnamed", cpu.serial());
             pose.pushPose();
             pose.translate(x + 3, y + 3, 0);
             pose.scale(0.8f, 0.8f, 1);
@@ -1163,8 +1161,8 @@ public final class TreeOverlay {
     }
 
     private static String formatStorage(long bytes) {
-        if (bytes >= 1_000_000) return String.format("%.2fM", bytes / 1_000_000.0);
-        if (bytes >= 1_000) return String.format("%.2fK", bytes / 1_000.0);
+        if (bytes >= 1_000_000) return label("units.mega", String.format("%.2f", bytes / 1_000_000.0));
+        if (bytes >= 1_000) return label("units.kilo", String.format("%.2f", bytes / 1_000.0));
         return String.valueOf(bytes);
     }
 
@@ -1184,7 +1182,7 @@ public final class TreeOverlay {
             boolean hov = mx >= x0 && mx < x1 && my >= y && my < y + 22;
             // AE2's own CPU list button (cpu_selector.png), tinted like AE2 when selected
             aeCpuButton(g, x0 + 2, y, x1 - x0 - 4, 22, sel ? 0x00B4D8 : hov ? 0xEEEEEE : 0xFFFFFF);
-            String name = cpu.name() != null ? cpu.name().getString() : "CPU #" + cpu.serial();
+            String name = cpu.name() != null ? cpu.name().getString() : label("cpu.unnamed", cpu.serial());
             g.drawString(font, font.plainSubstrByWidth(name, x1 - x0 - 12), x0 + 6, y + 3, 0xFF404040, false);
             var job = cpu.currentJob();
             if (job != null) {
@@ -1262,13 +1260,15 @@ public final class TreeOverlay {
     public static void onMouseScrolled(ScreenEvent.MouseScrolled.Pre e) {
         if (!active(e.getScreen())) return;
         e.setCanceled(true);
+        double delta = e.getScrollDeltaY();
+        if (delta == 0) return;
         double mx = e.getMouseX(), my = e.getMouseY();
         if (overCpuList(mx, my)) {
-            cpuScroll += e.getScrollDelta() > 0 ? -1 : 1;
+            cpuScroll += delta > 0 ? -1 : 1;
             return;
         }
         if (!inGraph(mx, my)) return;
-        float nz = Math.max(0.3f, Math.min(3f, zoom * (e.getScrollDelta() > 0 ? 1.12f : 1 / 1.12f)));
+        float nz = Math.max(0.3f, Math.min(3f, zoom * (delta > 0 ? 1.12f : 1 / 1.12f)));
         // zoom around the cursor
         float wx = (float) ((mx - gx0) / zoom + camX), wy = (float) ((my - gy0) / zoom + camY);
         zoom = nz;
@@ -1326,15 +1326,13 @@ public final class TreeOverlay {
         Highlighter.highlight(m.pos(), m.dimension(), LatticeConfig.HIGHLIGHT_SECONDS.get());
         if (mc.player != null) {
             var here = mc.level != null && mc.level.dimension().location().equals(m.dimension());
-            var msg = Component.literal("[Lattice] ").withStyle(ChatFormatting.AQUA)
-                    .append(m.name().copy().withStyle(ChatFormatting.WHITE))
-                    .append(Component.literal(" at " + m.pos().getX() + ", " + m.pos().getY() + ", " + m.pos().getZ())
-                            .withStyle(ChatFormatting.GRAY));
+            var msg = text("highlight.message", text("highlight.prefix").withStyle(ChatFormatting.AQUA),
+                    m.name().copy().withStyle(ChatFormatting.WHITE), m.pos().getX(), m.pos().getY(), m.pos().getZ()).withStyle(ChatFormatting.GRAY);
             if (here) {
                 double dist = Math.sqrt(mc.player.blockPosition().distSqr(m.pos()));
-                msg.append(Component.literal(" (" + (int) dist + " blocks)").withStyle(ChatFormatting.DARK_GRAY));
+                msg.append(text("highlight.distance", (int) dist).withStyle(ChatFormatting.DARK_GRAY));
             } else {
-                msg.append(Component.literal(" in " + m.dimension()).withStyle(ChatFormatting.YELLOW));
+                msg.append(text("highlight.dimension", m.dimension().toString()).withStyle(ChatFormatting.YELLOW));
             }
             mc.player.displayClientMessage(msg, false);
             if (!keepOpen && LatticeConfig.CLOSE_ON_HIGHLIGHT.get()) mc.player.closeContainer();
@@ -1365,22 +1363,21 @@ public final class TreeOverlay {
         return x0 - 3;
     }
 
-    /** Minecraft's own button texture (gui/widgets.png), 9-sliced like vanilla buttons. */
-    private static final net.minecraft.resources.ResourceLocation WIDGETS =
-            new net.minecraft.resources.ResourceLocation("textures/gui/widgets.png");
+    private static final net.minecraft.resources.ResourceLocation BUTTON =
+            net.minecraft.resources.ResourceLocation.withDefaultNamespace("widget/button");
+    private static final net.minecraft.resources.ResourceLocation BUTTON_HIGHLIGHTED =
+            net.minecraft.resources.ResourceLocation.withDefaultNamespace("widget/button_highlighted");
 
     private static final net.minecraft.resources.ResourceLocation AE_CPU_SELECTOR =
-            new net.minecraft.resources.ResourceLocation("ae2", "textures/guis/cpu_selector.png");
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/cpu_selector.png");
 
     /** AE2's crafting CPU list button (cpu_selector.png 100,0 67x22), stretched and tinted like AE2 does. */
     private static void aeCpuButton(GuiGraphics g, int x, int y, int w, int h, int rgb) {
-        RenderSystem.setShaderColor(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);
-        g.blitNineSliced(AE_CPU_SELECTOR, x, y, w, h, 3, 3, 67, 22, 100, 0);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        Blitter.texture(AE_CPU_SELECTOR).src(100, 0, 67, 22).dest(x, y, w, h).colorRgb(rgb).blit(g);
     }
 
     private static void mcButton(GuiGraphics g, int x, int y, int w, int h, boolean highlighted) {
-        g.blitNineSliced(WIDGETS, x, y, w, h, 20, 4, 200, 20, 0, highlighted ? 86 : 66);
+        g.blitSprite(highlighted ? BUTTON_HIGHLIGHTED : BUTTON, x, y, w, h);
     }
 
     private static int legend(GuiGraphics g, Font font, int x, int y, int color, String label) {
@@ -1443,13 +1440,13 @@ public final class TreeOverlay {
 
     private static String fmtDuration(long ms) {
         long s = ms / 1000;
-        if (s < 60) return s + "s";
-        if (s < 3600) return String.format("%d:%02d", s / 60, s % 60);
-        return String.format("%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
+        if (s < 60) return label("units.seconds", s);
+        if (s < 3600) return label("units.clock_minutes", s / 60, String.format("%02d", s % 60));
+        return label("units.clock_hours", s / 3600, String.format("%02d", (s / 60) % 60), String.format("%02d", s % 60));
     }
 
     private static String fmtDurationPrecise(long ms) {
-        if (ms < 10_000) return String.format("%.1fs", ms / 1000.0);
+        if (ms < 10_000) return label("units.seconds", String.format("%.1f", ms / 1000.0));
         return fmtDuration(ms);
     }
 
@@ -1457,6 +1454,14 @@ public final class TreeOverlay {
         Minecraft.getInstance().getSoundManager().play(
                 net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                         net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
+    }
+
+    private static MutableComponent text(String key, Object... args) {
+        return Component.translatable("gui.ae2lattice." + key, args);
+    }
+
+    private static String label(String key, Object... args) {
+        return text(key, args).getString();
     }
 
     private TreeOverlay() {}

@@ -1,3 +1,8 @@
+## 1.1.0
+
+- Port Lattice to Minecraft 1.21.1, NeoForge and Java 21.
+- Update AE2 hooks and optional integrations for the 1.21.1 mod versions.
+
 ## 1.0.0
 
 First public release.

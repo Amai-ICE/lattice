@@ -1,9 +1,8 @@
 plugins {
     id 'eclipse'
     id 'idea'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
-    id 'org.spongepowered.mixin' version '0.7.+'
-    id 'com.modrinth.minotaur' version '2.+'
+    id 'net.neoforged.moddev' version '2.0.143'
+    id 'com.modrinth.minotaur' version '2.10.0'
 }
 
 version = mod_version
@@ -13,40 +12,28 @@ base {
     archivesName = "${mod_id}-${minecraft_version}"
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-minecraft {
-    mappings channel: mapping_channel, version: mapping_version
-    copyIdeResources = true
+neoForge {
+    version = neo_version
 
     runs {
-        configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.console.level', 'info'
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            mods {
-                "${mod_id}" {
-                    source sourceSets.main
-                }
-            }
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
         }
-        client {}
-        server { args '--nogui' }
     }
-}
 
-mixin {
-    add sourceSets.main, "${mod_id}.refmap.json"
-    config "${mod_id}.mixins.json"
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
 }
 
 repositories {
-    maven {
-        name = 'ModMaven (AE2)'
-        url = 'https://modmaven.dev/'
-        content { includeGroup 'appeng' }
-    }
+    mavenCentral()
     maven {
         name = 'TerraformersMC (EMI)'
         url = 'https://maven.terraformersmc.com/releases/'
@@ -55,25 +42,21 @@ repositories {
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-
-    compileOnly fg.deobf("appeng:appliedenergistics2-forge:${ae2_version}")
-    // optional: only used to tell EMI to get out of the way while the tree is open
-    compileOnly fg.deobf("dev.emi:emi-forge:1.1.24+1.20.1:api")
+    implementation "org.appliedenergistics:appliedenergistics2:${ae2_version}"
+    compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
 }
 
 tasks.named('processResources', ProcessResources).configure {
     var replaceProperties = [
             minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
-            forge_version: forge_version, forge_version_range: forge_version_range,
+            neo_version_range: neo_version_range,
             loader_version_range: loader_version_range, ae2_version_range: ae2_version_range,
             mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
             mod_authors: mod_authors, mod_description: mod_description,
             mod_url: mod_url, mod_issues: mod_issues,
     ]
     inputs.properties replaceProperties
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
         expand replaceProperties + [project: project]
     }
 }
@@ -89,7 +72,6 @@ tasks.named('jar', Jar).configure {
                 'Implementation-Vendor'   : mod_authors,
         ])
     }
-    finalizedBy 'reobfJar'
 }
 
 // ---- Publishing to Modrinth: set MODRINTH_TOKEN, then `gradlew modrinth`
@@ -101,7 +83,7 @@ modrinth {
     versionType = 'release'
     uploadFile = jar
     gameVersions = [minecraft_version]
-    loaders = ['forge']
+    loaders = ['neoforge']
     // release-notes.md is written by the release workflow (this version's section of CHANGELOG.md)
     changelog = file('release-notes.md').exists() ? file('release-notes.md').text : ''
     dependencies {
@@ -109,7 +91,6 @@ modrinth {
         optional.project 'emi'
     }
 }
-tasks.named('modrinth') { dependsOn 'reobfJar' }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'

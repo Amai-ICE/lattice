@@ -11,11 +11,14 @@ import dev.ae2lattice.net.SnapshotData.InvGroup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
-import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.SmokerBlockEntity;
-import net.minecraftforge.fluids.FluidStack;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -93,7 +96,7 @@ final class MachineProbe {
         if (f.getLevel() != null) {
             RecipeType<? extends AbstractCookingRecipe> type = f instanceof BlastFurnaceBlockEntity ? RecipeType.BLASTING
                     : f instanceof SmokerBlockEntity ? RecipeType.SMOKING : RecipeType.SMELTING;
-            rid = f.getLevel().getRecipeManager().getRecipeFor(type, f, f.getLevel()).map(r -> r.getId()).orElse(null);
+            rid = f.getLevel().getRecipeManager().getRecipeFor(type, new SingleRecipeInput(input), f.getLevel()).map(RecipeHolder::id).orElse(null);
         }
         return new Reading(st, progress, total, null, Set.of(), consuming, List.of(), rid);
     }
@@ -105,7 +108,7 @@ final class MachineProbe {
         boolean gridEmpty = acc.lattice$getGrid().isEmpty();
         if (plan == null && gridEmpty) return Reading.of(MachineState.IDLE, 0, 0, null);
         if (!ma.isPowered()) {
-            return new Reading(MachineState.WAITING, 0, 0, Component.literal("no power"), Set.of(), null, List.of(), null);
+            return new Reading(MachineState.WAITING, 0, 0, Component.translatable("gui.ae2lattice.machine.no_power"), Set.of(), null, List.of(), null);
         }
         Set<Item> making = new LinkedHashSet<>();
         var out = plan == null ? null : plan.getPrimaryOutput();
@@ -124,7 +127,9 @@ final class MachineProbe {
         Object status = Reflect.invoke(logic, "getStatus");
         int progress = Reflect.invoke(logic, "getProgress") instanceof Integer i ? i : 0;
         int max = Reflect.invoke(logic, "getMaxProgress") instanceof Integer i ? i : 0;
-        Component reason = Reflect.invoke(logic, "getWaitingReason") instanceof Component c ? c : null;
+        Object failure = Reflect.invoke(logic, "getWaitingReason");
+        if (failure == null) failure = Reflect.invoke(logic, "getBestFailureReason");
+        Component reason = failure instanceof Component c ? c : null;
         String s = status instanceof Enum<?> e ? e.name() : "";
         MachineState st = switch (s) {
             case "WORKING" -> MachineState.WORKING;
@@ -136,6 +141,16 @@ final class MachineProbe {
         if (st == MachineState.IDLE) return Reading.of(st, 0, 0, null);
         // Which recipe is it running? (what Jade shows as "Recipe Outputs")
         Object recipe = Reflect.invoke(logic, "getLastRecipe");
+        ResourceLocation rid = null;
+        if (recipe instanceof RecipeHolder<?> holder) {
+            rid = holder.id();
+            recipe = holder.value();
+        } else {
+            Object origin = Reflect.invoke(logic, "getLastOriginRecipe");
+            Object id = Reflect.field(origin != null ? origin : recipe, "id");
+            if (id == null) id = Reflect.invoke(recipe, "getId");
+            if (id instanceof ResourceLocation location) rid = location;
+        }
         Set<Item> making = recipeOutputItems(recipe);
         if (st == MachineState.WORKING && making.isEmpty()) {
             // Without this we can't tell which step a shared machine is working on - log once per machine type.
@@ -145,7 +160,6 @@ final class MachineProbe {
                         recipe == null ? "null" : recipe.getClass().getSimpleName());
             }
         }
-        ResourceLocation rid = recipe instanceof Recipe<?> r ? r.getId() : null;
         return new Reading(st, progress, max, st == MachineState.WAITING ? reason : null, making, null,
                 recipeGroups(recipe), rid);
     }
@@ -173,20 +187,19 @@ final class MachineProbe {
                 if (!(list instanceof Collection<?> cs)) continue;
                 for (var content : cs) {
                     // GT marks non-consumed inputs (e.g. programmed circuits) with chance 0
-                    if (skipNotConsumed && Reflect.field(content, "chance") instanceof Integer ch && ch == 0) continue;
-                    Object c = Reflect.field(content, "content");
-                    if (c instanceof Ingredient ing && items.size() < 9) {
-                        var stacks = ing.getItems();
+                    if (skipNotConsumed && recipeContentMember(content, "chance") instanceof Integer ch && ch == 0) {
+                        continue;
+                    }
+                    Object ingredient = recipeContentMember(content, "content");
+                    if (items.size() < 9) {
+                        var stacks = ingredientItems(ingredient);
+                        if (stacks.length > 0) items.add(stacks[0].copy());
+                    }
+                    if (ingredient instanceof SizedFluidIngredient fluid && fluids.size() < 4) {
+                        var stacks = fluid.getFluids();
                         if (stacks.length == 0) continue;
-                        var s = stacks[0].copy();
-                        if (Reflect.invoke(ing, "getAmount") instanceof Integer amt) s.setCount(Math.max(1, amt));
-                        items.add(s);
-                    } else if (c != null && fluids.size() < 4
-                            && Reflect.invoke(c, "getStacks") instanceof FluidStack[] fs && fs.length > 0) {
-                        var f = fs[0].copy();
-                        if (Reflect.invoke(c, "getAmount") instanceof Integer amt) f.setAmount(amt);
-                        fluids.add(f);
-                        caps.add(0); // recipe amount, not a tank - drawn as full
+                        fluids.add(stacks[0].copy());
+                        caps.add(0);
                     }
                 }
             }
@@ -201,12 +214,24 @@ final class MachineProbe {
         for (var list : outputs.values()) {
             if (!(list instanceof Collection<?> contents)) continue;
             for (var content : contents) {
-                if (Reflect.field(content, "content") instanceof Ingredient ing) {
-                    for (var stack : ing.getItems()) if (!stack.isEmpty()) out.add(stack.getItem());
+                for (var stack : ingredientItems(recipeContentMember(content, "content"))) {
+                    if (!stack.isEmpty()) out.add(stack.getItem());
                 }
             }
         }
         return out;
+    }
+
+    @Nullable
+    private static Object recipeContentMember(Object content, String name) {
+        var value = Reflect.invoke(content, name);
+        return value != null ? value : Reflect.field(content, name);
+    }
+
+    private static ItemStack[] ingredientItems(@Nullable Object ingredient) {
+        if (ingredient instanceof SizedIngredient sized) return sized.getItems();
+        if (ingredient instanceof Ingredient plain) return plain.getItems();
+        return new ItemStack[0];
     }
 
     private MachineProbe() {}

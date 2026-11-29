@@ -15,8 +15,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -30,7 +30,7 @@ import java.util.Random;
  */
 public final class LatticeBench {
     /** -Dae2lattice.bench=true, or a one-shot marker file config/ae2lattice-bench (deleted when the bench starts). */
-    private static final java.nio.file.Path MARKER = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("ae2lattice-bench");
+    private static final java.nio.file.Path MARKER = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("ae2lattice-bench");
     public static final boolean ENABLED = Boolean.getBoolean("ae2lattice.bench") || Files.exists(MARKER);
 
     private static boolean started;
@@ -38,8 +38,8 @@ public final class LatticeBench {
 
     public static void init() {
         if (!ENABLED) return;
-        MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
-            if (e.phase != TickEvent.Phase.END || started) return;
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            if (started) return;
             var mc = Minecraft.getInstance();
             if (mc.getOverlay() != null) return;                     // still loading
             waitTicks++;
@@ -67,7 +67,7 @@ public final class LatticeBench {
         private int oldLimit;
 
         BenchScreen() {
-            super(Component.literal("Lattice bench"));
+            super(Component.translatable("gui.ae2lattice.bench.title"));
         }
 
         private int initFrames;
@@ -186,7 +186,7 @@ public final class LatticeBench {
                 d.structure.add(new SnapshotData.PatternInfo(id, List.of(new GenericStack(outKey, 1)), ins));
                 boolean busy = rnd.nextInt(3) == 0;
                 var m = new SnapshotData.MachineInfo(new BlockPos(id, 64, 0), Level.OVERWORLD.location(),
-                        new ItemStack(Items.BLAST_FURNACE), Component.literal("Electric Blast Furnace EBF"),
+                        new ItemStack(Items.BLAST_FURNACE), Component.translatable("gui.ae2lattice.bench.machine"),
                         busy ? SnapshotData.MachineState.WORKING : SnapshotData.MachineState.IDLE,
                         busy ? 40 + rnd.nextInt(100) : 0, busy ? 200 : 0, null,
                         SnapshotData.Target.THIS_STEP, ItemStack.EMPTY, List.of(), List.of(), null);
