@@ -7,6 +7,7 @@ public final class ClientInit {
     public static void init() {
         MinecraftForge.EVENT_BUS.register(TreeOverlay.class);
         MinecraftForge.EVENT_BUS.register(Highlighter.class);
+        LatticeBench.init();
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ClientState.reset());
         net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus().addListener(
                 (net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent e) ->

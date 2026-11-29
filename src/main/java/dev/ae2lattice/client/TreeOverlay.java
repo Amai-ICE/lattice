@@ -133,7 +133,21 @@ public final class TreeOverlay {
         flyers.clear();
     }
 
+    // ---- developer benchmark (LatticeBench, only with -Dae2lattice.bench=true)
+    static boolean benchActive, benchLegacy;
+
+    static void benchView(boolean fitAll) {
+        needFit = fitAll;
+        if (!fitAll) {
+            var m = ClientState.MODEL;
+            zoom = 1f;
+            camX = (m.minX + m.maxX) / 2 - (gx1 - gx0) / 2f;
+            camY = (m.minY + m.maxY) / 2 - (gy1 - gy0) / 2f;
+        }
+    }
+
     private static boolean active(Screen s) {
+        if (benchActive && s instanceof LatticeBench.BenchScreen) return true;
         return treeMode && s instanceof CraftingCPUScreen<?> && s == bound.get();
     }
 
@@ -348,7 +362,12 @@ public final class TreeOverlay {
         g.flush();
         // forget everything drawn so far depth-wise, so nothing underneath can poke through the tree view
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        long t0 = System.nanoTime();
         render(e.getScreen(), g, e.getMouseX(), e.getMouseY());
+        if (e.getScreen() instanceof LatticeBench.BenchScreen b) {
+            g.flush();
+            b.addOverlayTime(System.nanoTime() - t0);
+        }
     }
 
     private static void render(Screen screen, GuiGraphics g, int mx, int my) {
@@ -406,14 +425,14 @@ public final class TreeOverlay {
         gx1 = px1 - 6;
         gy1 = py1 - 18;
         bevel(g, gx0 - 1, gy0 - 1, gx1 + 1, gy1 + 1, C_INNER, C_DARK, C_LIGHT);
-        drawDots(g);
+        if (benchLegacy) drawDots(g); else g.drawManaged(() -> drawDots(g));
 
         if (needFit && model.hasJob && !model.nodes.isEmpty()) fit(model);
 
         List<Component> tooltip = null;
         hoverPanel = null;
         g.enableScissor(gx0, gy0, gx1, gy1);
-        if (!ClientState.serverHasLattice()) {
+        if (!benchActive && !ClientState.serverHasLattice()) {
             centered(g, font, "Lattice isn't installed on this server.", 0xFF8B0000);
             centered2(g, font, "The tree needs the mod on both server and client.");
         } else if (!model.hasJob && celebrating != null && now - celebrateStart < CELEBRATE_MS) {
@@ -433,7 +452,10 @@ public final class TreeOverlay {
                 centered(g, font, "This CPU isn't crafting anything right now.", 0xFF555555);
             }
         } else {
-            tooltip = drawGraph(g, font, model, mx, my, now);
+            List<Component>[] out = new List[1];
+            if (benchLegacy) out[0] = drawGraph(g, font, model, mx, my, now);
+            else g.drawManaged(() -> out[0] = drawGraph(g, font, model, mx, my, now));
+            tooltip = out[0];
         }
         g.disableScissor();
 
@@ -495,11 +517,22 @@ public final class TreeOverlay {
         pose.translate(gx0 - camX * zoom, gy0 - camY * zoom, 0);
         pose.scale(zoom, zoom, 1);
 
+        // visible world rect (+ margin); anything outside is skipped
+        float vx0 = (float) camX - 8, vy0 = (float) camY - 8;
+        float vx1 = (float) (camX + (gx1 - gx0) / zoom) + 8, vy1 = (float) (camY + (gy1 - gy0) / zoom) + 8;
+
         // edges
-        for (var e : model.edges) drawEdge(g, font, model, e, now);
+        for (var e : model.edges) {
+            float ex0 = Math.min(e.from.x, e.to.x), ex1 = Math.max(e.from.x, e.to.x) + TreeModel.NODE_W;
+            float ey0 = Math.min(e.from.y, e.to.y), ey1 = Math.max(e.from.y, e.to.y) + TreeModel.NODE_H;
+            if (!benchLegacy && (ex1 < vx0 || ex0 > vx1 || ey1 < vy0 || ey0 > vy1)) continue;
+            drawEdge(g, font, model, e, now);
+        }
 
         // nodes
         for (var n : model.nodes) {
+            if (!benchLegacy) if (n.x + TreeModel.NODE_W < vx0 || n.x > vx1
+                    || n.y + TreeModel.NODE_H + TreeModel.CHIP_H < vy0 || n.y > vy1) continue;
             var tt = drawNode(g, font, model, n, now, wmx, wmy, mouseInGraph);
             if (tt != null) tooltip = tt;
         }
@@ -543,7 +576,7 @@ public final class TreeOverlay {
         long need = model.remainingNeed(e);
         int col = model.edgeLive(e) ? 0xFF5A5A5A : 0x66808080;
         for (int i = 0; i < 3; i++) line(g, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], col);
-        if (need > 0) {
+        if (need > 0 && readable(0.55f)) {
             // label sits on this edge's own first segment, right after the source - never shared with another edge
             String s = e.key.formatAmount(need, AmountFormat.SLOT) + " needed";
             float scale = 0.55f;
@@ -589,9 +622,10 @@ public final class TreeOverlay {
 
         AEKeyRendering.drawInGui(mc, g, x + 4, y + 7, n.key);
 
-        String name = n.key.getDisplayName().getString();
-        name = font.plainSubstrByWidth(name, W - 26);
-        g.drawString(font, name, x + 23, y + 4, st == Status.DONE ? 0xFF707070 : C_TEXT, false);
+        if (readable(1f)) {
+            String name = font.plainSubstrByWidth(n.key.getDisplayName().getString(), W - 26);
+            g.drawString(font, name, x + 23, y + 4, st == Status.DONE ? 0xFF707070 : C_TEXT, false);
+        }
 
         List<String> lines = new ArrayList<>(3);
         if (n == model.root && model.last != null && model.last.finalOutput != null) {
@@ -621,8 +655,10 @@ public final class TreeOverlay {
         pose.pushPose();
         pose.translate(x + 23, y + 14, 0);
         pose.scale(0.62f, 0.62f, 1);
-        for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            g.drawString(font, lines.get(i), 0, i * 10, 0xFF404040, false);
+        if (readable(0.62f)) {
+            for (int i = 0; i < Math.min(2, lines.size()); i++) {
+                g.drawString(font, lines.get(i), 0, i * 10, 0xFF404040, false);
+            }
         }
         pose.popPose();
 
@@ -669,8 +705,8 @@ public final class TreeOverlay {
             if (font.width(mname) > maxNameW) {
                 mname = font.plainSubstrByWidth(mname, Math.max(10, maxNameW - font.width("…"))).stripTrailing() + "…";
             }
-            g.drawString(font, mname + more, 0, 0, 0xFFE8E8E8, false);
-            g.drawString(font, status, (int) ((cx1 - cx0 - 14) / 0.6f) - font.width(status) - 2, 0, 0xFFAAAAAA, false);
+            if (readable(0.6f)) g.drawString(font, mname + more, 0, 0, 0xFFE8E8E8, false);
+            if (readable(0.6f)) g.drawString(font, status, (int) ((cx1 - cx0 - 14) / 0.6f) - font.width(status) - 2, 0, 0xFFAAAAAA, false);
             pose.popPose();
 
             if (hoverChip) {
@@ -1354,8 +1390,15 @@ public final class TreeOverlay {
         return x + 13 + font.width(label) + 10;
     }
 
+    /** Text this small on screen (in px tall) is unreadable - skip it when zoomed out. */
+    private static boolean readable(float scale) {
+        return benchLegacy || zoom * scale * 8 >= 3f;
+    }
+
     private static void drawDots(GuiGraphics g) {
-        int step = Math.max(6, Math.round(20 * zoom));
+        int step = Math.round(20 * zoom);
+        if (benchLegacy) step = Math.max(6, step);
+        else if (step < 9) return;   // zoomed far out: dots would be invisible noise and thousands of quads
         int ox = Math.floorMod(Math.round(-camX * zoom), step), oy = Math.floorMod(Math.round(-camY * zoom), step);
         for (int x = gx0 + ox; x < gx1; x += step)
             for (int y = gy0 + oy; y < gy1; y += step) g.fill(x, y, x + 1, y + 1, 0x18000000);
