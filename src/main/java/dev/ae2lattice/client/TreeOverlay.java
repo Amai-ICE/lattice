@@ -3,8 +3,10 @@ package dev.ae2lattice.client;
 import java.lang.ref.WeakReference;
 import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
@@ -673,10 +675,9 @@ public final class TreeOverlay {
 
         // machine chip
         if (s != null && !s.machines().isEmpty()) {
-            // show the machine with a problem first, otherwise the first one
-            var m = problem != null ? problem : s.machines().get(0);
+            var m = selectedMachine(s);
             int cx0 = x + 6, cy0 = y + H + 1, cx1 = x + W - 6, cy1 = cy0 + TreeModel.CHIP_H;
-            boolean jam = problem != null;
+            boolean jam = m == problem;
             boolean hoverChip = mouseInGraph && wmx >= cx0 && wmx < cx1 && wmy >= cy0 && wmy < cy1;
             g.fill(cx0, cy0, cx1, cy1, hoverChip ? 0xFF4F5AA0 : jam ? 0xFF7A2020 : 0xFF3A3F45);
             // A machine runs one recipe at a time. Only show its progress on the step it's actually working on
@@ -702,7 +703,8 @@ public final class TreeOverlay {
                         ? text("machine.queued").withStyle(ChatFormatting.YELLOW)
                         : text("machine.busy").withStyle(ChatFormatting.GRAY);
             }
-            String more = s.machines().size() > 1 ? " §e+" + (s.machines().size() - 1) : "";
+            String more = s.machines().size() > 1
+                    ? " §e" + (s.machines().indexOf(m) + 1) + "/" + s.machines().size() : "";
             pose.pushPose();
             pose.translate(cx0 + 13, cy0 + 3, 0);
             pose.scale(0.6f, 0.6f, 1);
@@ -720,13 +722,37 @@ public final class TreeOverlay {
             if (hoverChip) {
                 tooltip = null;
                 hoverPanel = new PanelRequest(m, s, forThisStep);
-                registerChipClick(m);
             }
         }
         return tooltip;
     }
 
-    private static MachineInfo pendingChip;
+    private record MachineLocation(net.minecraft.core.BlockPos pos, net.minecraft.resources.ResourceLocation dimension) {
+        MachineLocation(MachineInfo machine) {
+            this(machine.pos(), machine.dimension());
+        }
+    }
+
+    private static final Map<Integer, MachineLocation> selectedMachines = new HashMap<>();
+    private static long selectionJobUid;
+
+    private static MachineInfo selectedMachine(SnapshotData.PatternState step) {
+        var model = ClientState.MODEL;
+        if (selectionJobUid != model.jobUid) {
+            selectedMachines.clear();
+            selectionJobUid = model.jobUid;
+        }
+        var selected = selectedMachines.get(step.id());
+        if (selected != null) {
+            for (var machine : step.machines()) {
+                if (machine.pos().equals(selected.pos()) && machine.dimension().equals(selected.dimension())) {
+                    return machine;
+                }
+            }
+            selectedMachines.remove(step.id());
+        }
+        return model.hasProblem(step) ? step.problem() : step.machines().getFirst();
+    }
 
     private record PanelRequest(MachineInfo machine, SnapshotData.PatternState step, boolean forThisStep) {}
 
@@ -772,9 +798,11 @@ public final class TreeOverlay {
         boolean gregTechUncertain = m.target() == SnapshotData.Target.AMBIGUOUS
                 || m.target() == SnapshotData.Target.UNATTRIBUTED || m.target() == SnapshotData.Target.MISMATCH;
         boolean bar = (req.forThisStep() || gregTechUncertain) && running && m.hasProgress();
+        var switchHint = req.step().machines().size() > 1 ? text("machine.switch_hint") : null;
+        if (switchHint != null) rowW = Math.max(rowW, font.width(switchHint));
         int w = Math.max(headW, Math.max(rowW, statusLine != null ? font.width(statusLine) : 0)) + 12;
         int h = 6 + 10 + (emiBox != null ? emiH + 4 : 0) + (recipe.isEmpty() ? 0 : SLOT + 4) + (groups.isEmpty() ? 0 : 7 + SLOT + 2)
-                + (bar ? 6 : 0) + (statusLine != null ? 11 : 0) + 4;
+                + (bar ? 6 : 0) + (statusLine != null ? 11 : 0) + (switchHint != null ? 11 : 0) + 4;
         int x = mx + 12, y = my + 10;
         if (x + w > sw - 4) x = mx - 12 - w;
         if (y + h > sh - 4) y = sh - 4 - h;
@@ -819,7 +847,11 @@ public final class TreeOverlay {
             g.fill(cx, cy + 1, cx + (int) ((x + w - 6 - cx) * frac), cy + 3, 0xFF66BB6A);
             cy += 6;
         }
-        if (statusLine != null) g.drawString(font, statusLine, cx, cy + 1, statusColor, false);
+        if (statusLine != null) {
+            g.drawString(font, statusLine, cx, cy + 1, statusColor, false);
+            cy += 11;
+        }
+        if (switchHint != null) g.drawString(font, switchHint, cx, cy + 1, 0xFFAAAAAA, false);
         pose.popPose();
     }
 
@@ -901,10 +933,6 @@ public final class TreeOverlay {
         pose.scale(0.5f, 0.5f, 1);
         g.drawString(font, amt, 0, 0, 0xFFFFFFFF, true);
         pose.popPose();
-    }
-
-    private static void registerChipClick(MachineInfo m) {
-        pendingChip = m; // consumed by the click handler this frame
     }
 
     private static List<Component> nodeTooltip(TreeModel model, Node n, Status st) {
@@ -1241,12 +1269,22 @@ public final class TreeOverlay {
                     return;
                 }
             }
-            if (pendingChip != null && inGraph(mx, my) && overChip(mx, my)) {
-                highlight(pendingChip, Screen.hasShiftDown());
-                return;
-            }
         }
         if (inGraph(mx, my)) {
+            var step = chipAt(mx, my);
+            if (step != null) {
+                if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                    highlight(selectedMachine(step), Screen.hasShiftDown());
+                    return;
+                }
+                if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && step.machines().size() > 1) {
+                    var machines = step.machines();
+                    int next = (machines.indexOf(selectedMachine(step)) + 1) % machines.size();
+                    selectedMachines.put(step.id(), new MachineLocation(machines.get(next)));
+                    playClick();
+                    return;
+                }
+            }
             dragging = true;
             dragMoved = false;
         }
@@ -1310,18 +1348,18 @@ public final class TreeOverlay {
         return x >= gx0 && x < gx1 && y >= gy0 && y < gy1;
     }
 
-    private static boolean overChip(double mx, double my) {
+    @Nullable
+    private static SnapshotData.PatternState chipAt(double mx, double my) {
         double wx = (mx - gx0) / zoom + camX, wy = (my - gy0) / zoom + camY;
         for (var n : ClientState.MODEL.nodes) {
             var s = ClientState.MODEL.state(n);
             if (s == null || s.machines().isEmpty()) continue;
             int cx0 = Math.round(n.x) + 6, cy0 = Math.round(n.y) + TreeModel.NODE_H + 1;
             if (wx >= cx0 && wx < cx0 + TreeModel.NODE_W - 12 && wy >= cy0 && wy < cy0 + TreeModel.CHIP_H) {
-                pendingChip = s.machines().get(0);
-                return true;
+                return s;
             }
         }
-        return false;
+        return null;
     }
 
     private static void highlight(MachineInfo m, boolean keepOpen) {

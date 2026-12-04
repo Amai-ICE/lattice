@@ -37,6 +37,7 @@
   "gui.ae2lattice.legend.problem": "処理に問題発生",
   "gui.ae2lattice.legend.queued": "順番待ち",
   "gui.ae2lattice.legend.ready": "CPU内に確保済み",
+  "gui.ae2lattice.machine.switch_hint": "右クリックで表示する機械を切り替え",
   "gui.ae2lattice.machine.likely_short": "稼働中と推定",
   "gui.ae2lattice.machine.likely": "この工程を処理中と推定",
   "gui.ae2lattice.machine.ambiguous": "処理中の工程は不明",

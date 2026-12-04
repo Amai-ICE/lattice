@@ -37,6 +37,7 @@
   "gui.ae2lattice.legend.problem": "Machine problem",
   "gui.ae2lattice.legend.queued": "Queued",
   "gui.ae2lattice.legend.ready": "Ready in CPU",
+  "gui.ae2lattice.machine.switch_hint": "Right-click the chip to switch machines",
   "gui.ae2lattice.machine.likely_short": "Likely working",
   "gui.ae2lattice.machine.likely": "Likely processing this step",
   "gui.ae2lattice.machine.ambiguous": "Crafting step uncertain",
