@@ -24,29 +24,23 @@ import net.minecraft.world.level.Level;
 public final class PatternTrack {
     public final int id;
     public final IPatternDetails details;
-    /** Oldest first. Used to attribute returned items to the right pattern (for animations). */
+    /** Oldest first. Bounded delivery evidence for machine attribution. */
     final ArrayDeque<InFlight> inflight = new ArrayDeque<>();
+    private final Map<AEKey, Long> omittedEvidence = new HashMap<>();
     final Map<String, MachineSlot> machines = new LinkedHashMap<>();
     final Map<MachineResolver.Location, MachineResolver.Target> history = new LinkedHashMap<>();
     /** Last time output came back (or when the current wait started). Measured, not estimated. */
     long lastOutputTick;
 
     static final class InFlight {
-        final long tick;
         final Map<AEKey, Long> remaining = new HashMap<>();
 
         final java.util.List<MachineResolver.Target> targets;
         final Map<AEKey, Long> inputs;
 
-        InFlight(long tick, java.util.List<MachineResolver.Target> targets, Map<AEKey, Long> inputs) {
-            this.tick = tick;
+        InFlight(java.util.List<MachineResolver.Target> targets, Map<AEKey, Long> inputs) {
             this.targets = targets;
             this.inputs = inputs;
-        }
-
-        boolean done() {
-            for (long v : remaining.values()) if (v > 0) return false;
-            return true;
         }
     }
 
@@ -78,20 +72,39 @@ public final class PatternTrack {
         return false;
     }
 
-    void pushed(long now, java.util.List<MachineResolver.Target> targets, Map<AEKey, Long> inputs) {
-        var f = new InFlight(now, targets, inputs);
+    void pushed(java.util.List<MachineResolver.Target> targets, Map<AEKey, Long> inputs,
+            Map<AEKey, Long> expected) {
+        var f = new InFlight(targets, inputs);
         for (var target : targets) {
             if (target.machine() != null && history.size() < 12) history.putIfAbsent(target.machine(), target);
         }
-        for (GenericStack o : details.getOutputs()) {
-            if (o != null) f.remaining.merge(o.what(), o.amount(), Long::sum);
-        }
+        f.remaining.putAll(expected);
+        if (f.remaining.isEmpty()) return;
         inflight.addLast(f);
-        while (inflight.size() > 4096) inflight.pollFirst();
+        if (inflight.size() > 4096) {
+            inflight.removeFirst().remaining.forEach((key, amount) -> omittedEvidence.merge(key, amount, Long::sum));
+        }
     }
 
-    void returned(long now) {
-        lastOutputTick = now;
+    void retire(AEKey key, long amount) {
+        // Retire older pushes whose machine evidence was dropped before touching newer evidence.
+        long omitted = omittedEvidence.getOrDefault(key, 0L);
+        long skipped = Math.min(omitted, amount);
+        if (skipped == omitted) omittedEvidence.remove(key);
+        else omittedEvidence.put(key, omitted - skipped);
+        amount -= skipped;
+
+        var runs = inflight.iterator();
+        while (runs.hasNext() && amount > 0) {
+            var run = runs.next();
+            long available = run.remaining.getOrDefault(key, 0L);
+            long released = Math.min(amount, available);
+            if (released == 0) continue;
+            amount -= released;
+            if (released == available) run.remaining.remove(key);
+            else run.remaining.put(key, available - released);
+            if (run.remaining.isEmpty()) runs.remove();
+        }
     }
 
     void addMachine(MachineResolver.Target t, ICraftingProvider provider) {

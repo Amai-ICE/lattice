@@ -91,19 +91,13 @@ final class SnapshotBuilder {
             var tp = tasks.get(pt.details);
             long remainingRuns = tp == null ? 0 : ((TaskProgressAccessor) tp).ae2lattice$getValue();
 
-            // AE2's own bookkeeping: how much of this step's output is currently out in machines.
             var primary = pt.details.getPrimaryOutput();
-            long inMachines = primary == null ? 0 : logic.getWaitingFor(primary.what());
-            if (inMachines <= 0) {
-                if (pt.details.getOutputs().stream().noneMatch(output ->
-                        output != null && logic.getWaitingFor(output.what()) > 0)) pt.inflight.clear();
-                pt.lastOutputTick = now; // the "no output since" clock only runs while something is out
-            }
+            long inMachines = primary == null ? 0 : jt.outputs.outstanding(pt, primary.what());
 
             boolean unresolved = scanProviders(cpu, pt, discoveries);
             attribution.addHistoricalMachines(pt);
 
-            // Which CPU does AE2 hand this item's outputs to next? (its own order: first CPU still waiting for it)
+            // Use the first waiting CPU as a display hint. Actual receipts come from the insertion hooks.
             var servedBy = primary == null || inMachines <= 0 ? null : firstWaitingCpu(cpu, primary.what());
             boolean otherCpuFirst = servedBy != null && servedBy != cpu;
 
@@ -168,7 +162,7 @@ final class SnapshotBuilder {
         return d;
     }
 
-    /** Mirrors AE2's CraftingService.insertIntoCpus: returned items go to the first CPU (in its set order) waiting. */
+    /** Finds the first CPU that AE2 will offer this key to, in the service's iteration order. */
     @org.jetbrains.annotations.Nullable
     private static CraftingCPUCluster firstWaitingCpu(CraftingCPUCluster self, AEKey key) {
         var grid = self.getGrid();

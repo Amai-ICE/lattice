@@ -14,15 +14,39 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    gameTestImplementation.extendsFrom implementation
+}
+
 neoForge {
     version = neo_version
     addModdingDependenciesTo(sourceSets.test)
+    addModdingDependenciesTo(sourceSets.gameTest)
+
+    def gameTestMod = objects.newInstance(net.neoforged.moddevgradle.dsl.ModModel, mod_id)
+    gameTestMod.sourceSet(sourceSets.main)
+    gameTestMod.sourceSet(sourceSets.gameTest)
 
     runs {
         client { client() }
         server {
             server()
             programArgument '--nogui'
+        }
+        craftingGameTest {
+            server()
+            sourceSet = sourceSets.gameTest
+            loadedMods = [gameTestMod]
+            gameDirectory = layout.buildDirectory.dir('crafting-gametest')
+            systemProperty 'neoforge.gameTestServer', 'true'
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
         }
     }
 

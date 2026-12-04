@@ -12,6 +12,8 @@ import appeng.api.crafting.IPatternDetails;
 import appeng.api.networking.crafting.ICraftingProvider;
 import appeng.api.stacks.AEKey;
 import appeng.crafting.execution.ExecutingCraftingJob;
+import dev.ae2lattice.Lattice;
+import dev.ae2lattice.mixin.ExecutingCraftingJobAccessor;
 import dev.ae2lattice.net.SnapshotData.Event;
 
 /** Lattice's record of one running job on one CPU. */
@@ -19,6 +21,7 @@ public final class JobTrack {
     final WeakReference<ExecutingCraftingJob> job;
     public final long uid = ThreadLocalRandom.current().nextLong();
     final Map<IPatternDetails, PatternTrack> patterns = new LinkedHashMap<>();
+    final OutputLedger<AEKey, PatternTrack> outputs = new OutputLedger<>();
     private int nextId;
     int structureVersion;
 
@@ -29,6 +32,9 @@ public final class JobTrack {
 
     JobTrack(ExecutingCraftingJob job) {
         this.job = new WeakReference<>(job);
+        for (var entry : ((ExecutingCraftingJobAccessor) job).ae2lattice$getWaitingFor().list) {
+            outputs.restoreOutstanding(entry.getKey(), entry.getLongValue());
+        }
     }
 
     PatternTrack track(IPatternDetails d) {
@@ -41,55 +47,32 @@ public final class JobTrack {
         return pt;
     }
 
-    void onPush(IPatternDetails d, ICraftingProvider provider, Map<AEKey, Long> inputs) {
+    void onPush(IPatternDetails d, ICraftingProvider provider, Map<AEKey, Long> inputs,
+            Map<AEKey, Long> expected) {
         long now = ServerHooks.tick();
         var pt = track(d);
-        pt.pushed(now, MachineResolver.resolve(provider), inputs);
+        if (!outputs.hasOutstanding(pt)) pt.lastOutputTick = now;
+        expected.forEach((key, amount) -> outputs.expect(pt, key, amount));
         addEvent(new Event(pt.id, true, null, 1), now);
+        List<MachineResolver.Target> targets;
+        try {
+            targets = MachineResolver.resolve(provider);
+        } catch (RuntimeException | LinkageError error) {
+            targets = List.of();
+            Lattice.LOG.debug("Lattice: failed to resolve machine evidence", error);
+        }
+        pt.pushed(targets, inputs, expected);
     }
 
-    void onReturn(AEKey what, long amount) {
+    public void onReturn(AEKey what, long retired, long accepted) {
         long now = ServerHooks.tick();
-        long left = amount;
-        int guard = 0;
-        while (left > 0 && guard++ < 10_000) {
-            PatternTrack best = null;
-            PatternTrack.InFlight bestF = null;
-            long bestNeed = 0;
-            for (var pt : patterns.values()) {
-                for (var f : pt.inflight) {
-                    long need = f.remaining.getOrDefault(what, 0L);
-                    if (need > 0) {
-                        if (bestF == null || f.tick < bestF.tick) {
-                            best = pt;
-                            bestF = f;
-                            bestNeed = need;
-                        }
-                        break; // oldest in-flight of this pattern that needs it
-                    }
-                }
+        outputs.settle(what, retired, accepted, (step, released, received) -> {
+            if (step != null) {
+                step.retire(what, released);
+                if (received > 0) step.lastOutputTick = now;
             }
-            if (best == null) {
-                // Nothing we saw being pushed (e.g. the job was running before a restart):
-                // attribute it to whichever pattern produces this item.
-                PatternTrack producer = null;
-                for (var pt : patterns.values()) {
-                    if (pt.produces(what)) {
-                        producer = pt;
-                        break;
-                    }
-                }
-                if (producer != null) producer.returned(now);
-                addEvent(new Event(producer != null ? producer.id : -1, false, what, left), now);
-                return;
-            }
-            long take = Math.min(left, bestNeed);
-            bestF.remaining.put(what, bestNeed - take);
-            left -= take;
-            if (bestF.done()) best.inflight.remove(bestF);
-            best.returned(now);
-            addEvent(new Event(best.id, false, what, take), now);
-        }
+            if (received > 0) addEvent(new Event(step != null ? step.id : -1, false, what, received), now);
+        });
     }
 
     private void addEvent(Event e, long now) {

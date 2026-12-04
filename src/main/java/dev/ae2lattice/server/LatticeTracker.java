@@ -39,14 +39,9 @@ public final class LatticeTracker {
     }
 
     public static void onPush(CraftingCPUCluster cpu, IPatternDetails details, ICraftingProvider provider,
-            Map<AEKey, Long> inputs) {
+            Map<AEKey, Long> inputs, Map<AEKey, Long> expected) {
         var jt = get(cpu);
-        if (jt != null) jt.onPush(details, provider, inputs);
-    }
-
-    public static void onReturn(CraftingCPUCluster cpu, AEKey what, long amount) {
-        var jt = get(cpu);
-        if (jt != null) jt.onReturn(what, amount);
+        if (jt != null) jt.onPush(details, provider, inputs, expected);
     }
 
     /** What the last job on a CPU ended with, as reported by AE2 at the moment it finished. */

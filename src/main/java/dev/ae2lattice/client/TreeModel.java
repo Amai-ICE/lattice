@@ -283,7 +283,7 @@ public final class TreeModel {
             if ((s.unresolved() || !s.machines().isEmpty()) && s.machines().stream().noneMatch(machine ->
                     machine.workingOnThisStep(s.inMachines()))) return Status.AWAITING_OUTPUT;
         }
-        if ((s != null && s.inMachines() > 0) || (ks != null && ks.active() > 0)) return Status.CRAFTING;
+        if (s != null ? s.inMachines() > 0 : ks != null && ks.active() > 0) return Status.CRAFTING;
         if (s != null && s.remainingRuns() > 0) return Status.SCHEDULED;
         if (ks != null && ks.stored() > 0) return Status.AVAILABLE;
         return Status.DONE;
