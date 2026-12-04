@@ -134,7 +134,7 @@ final class SnapshotBuilder {
                 machines.add(new MachineInfo(m.pos, m.dim.location(), m.icon, m.name, state,
                         r.progress(), r.maxProgress(), r.reason(), target, busyWith, inv,
                         (gregTech || inMachines > 0 || remainingRuns > 0) ? r.recipe() : List.<SnapshotData.InvGroup>of(),
-                        r.recipeId()));
+                        r.recipeId(), gregTech && attribution.recipeCompatible(pt, location)));
             }
 
             long since = inMachines > 0 ? now - pt.lastOutputTick : 0;

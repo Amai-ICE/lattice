@@ -104,14 +104,24 @@ public final class TreeModel {
         hasJob = true;
         last = d;
         lastUpdateMs = nowMs;
+        boolean resize = false;
+        var nextStates = new HashMap<Integer, PatternState>();
+        for (var state : d.states) {
+            nextStates.put(state.id(), state);
+            if (MachineMatrix.height(state) != MachineMatrix.height(states.remove(state.id()))) resize = true;
+        }
+        if (!resize) resize = states.values().stream().anyMatch(state -> MachineMatrix.height(state) > CHIP_H);
+        states.clear();
+        states.putAll(nextStates);
         if (d.structure != null) {
             patterns.clear();
             for (var p : d.structure) patterns.put(p.id(), p);
             rebuild();
+        }
+        if (d.structure != null || resize) {
+            layout();
             layoutChanged = true;
         }
-        states.clear();
-        for (var s : d.states) states.put(s.id(), s);
         keys.clear();
         for (var k : d.keys) keys.put(k.key(), k);
         return newJob;
@@ -174,7 +184,6 @@ public final class TreeModel {
                 nodes.add(root);
             }
         }
-        layout();
     }
 
     private void layout() {
@@ -214,12 +223,12 @@ public final class TreeModel {
                 ds.add(new Desired(n, cnt > 0 ? sum / cnt : 0));
             }
             ds.sort(Comparator.comparingDouble(Desired::d));
-            float prev = Float.NEGATIVE_INFINITY;
+            float nextFree = Float.NEGATIVE_INFINITY;
             float[] ys = new float[ds.size()];
             float shift = 0;
             for (int i = 0; i < ds.size(); i++) {
-                ys[i] = Math.max(ds.get(i).d, prev + ROW_H);
-                prev = ys[i];
+                ys[i] = Math.max(ds.get(i).d, nextFree);
+                nextFree = ys[i] + ROW_H + MachineMatrix.height(state(ds.get(i).n)) - CHIP_H;
                 shift += ds.get(i).d - ys[i];
             }
             if (!ds.isEmpty()) shift /= ds.size();
@@ -236,7 +245,7 @@ public final class TreeModel {
             minX = Math.min(minX, n.x);
             minY = Math.min(minY, n.y);
             maxX = Math.max(maxX, n.x + NODE_W);
-            maxY = Math.max(maxY, n.y + NODE_H + CHIP_H);
+            maxY = Math.max(maxY, n.y + NODE_H + 1 + MachineMatrix.height(state(n)));
         }
     }
 

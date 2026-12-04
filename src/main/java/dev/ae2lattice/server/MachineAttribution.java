@@ -110,6 +110,23 @@ final class MachineAttribution {
         return Target.UNATTRIBUTED;
     }
 
+    boolean recipeCompatible(PatternTrack step, MachineResolver.Location location) {
+        var reading = reading(location);
+        if (!reading.state().canAccountForExecution() || reading.gregTechRecipe() == null) return false;
+
+        indexCandidates();
+        boolean observedInputs = false;
+        for (var candidate : candidates.getOrDefault(location, List.of())) {
+            if (candidate.step != step || candidate.run.inputs.isEmpty()
+                    || candidate.run.targets.stream().noneMatch(target ->
+                            location.equals(target.machine()) && valid(target))) continue;
+            observedInputs = true;
+            if (compare(location, candidate) == GregTechRecipe.Match.COMPATIBLE) return true;
+        }
+        return !observedInputs && compare(location, new Comparison(location, step.details, Map.of()))
+                == GregTechRecipe.Match.COMPATIBLE;
+    }
+
     private GregTechRecipe.Match compare(MachineResolver.Location location, Candidate candidate) {
         return compare(location, new Comparison(location, candidate.step.details, candidate.run.inputs));
     }

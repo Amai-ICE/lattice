@@ -537,7 +537,7 @@ public final class TreeOverlay {
         // nodes
         for (var n : model.nodes) {
             if (!benchLegacy) if (n.x + TreeModel.NODE_W < vx0 || n.x > vx1
-                    || n.y + TreeModel.NODE_H + TreeModel.CHIP_H < vy0 || n.y > vy1) continue;
+                    || n.y + TreeModel.NODE_H + 1 + MachineMatrix.height(model.state(n)) < vy0 || n.y > vy1) continue;
             var tt = drawNode(g, font, model, n, now, wmx, wmy, mouseInGraph);
             if (tt != null) tooltip = tt;
         }
@@ -673,58 +673,81 @@ public final class TreeOverlay {
         boolean hoverNode = mouseInGraph && wmx >= x && wmx < x + W && wmy >= y && wmy < y + H;
         if (hoverNode) tooltip = nodeTooltip(model, n, st);
 
-        // machine chip
-        if (s != null && !s.machines().isEmpty()) {
-            var m = selectedMachine(s);
-            int cx0 = x + 6, cy0 = y + H + 1, cx1 = x + W - 6, cy1 = cy0 + TreeModel.CHIP_H;
-            boolean jam = m == problem;
-            boolean hoverChip = mouseInGraph && wmx >= cx0 && wmx < cx1 && wmy >= cy0 && wmy < cy1;
-            g.fill(cx0, cy0, cx1, cy1, hoverChip ? 0xFF4F5AA0 : jam ? 0xFF7A2020 : 0xFF3A3F45);
-            // A machine runs one recipe at a time. Only show its progress on the step it's actually working on
-            // (decided by the machine's own current recipe / input; falls back to AE2's count if it can't tell).
-            boolean forThisStep = m.workingOnThisStep(s.inMachines());
-            if (forThisStep && m.state() == MachineState.WORKING && m.hasProgress()) {
-                float frac = m.fraction();
-                g.fill(cx0, cy1 - 1, cx0 + (int) ((cx1 - cx0) * frac), cy1, 0xFF66BB6A);
-            }
-            pose.pushPose();
-            float hum = forThisStep && m.state() == MachineState.WORKING ? (float) Math.sin(now / 70.0) * 0.5f : 0;
-            pose.translate(cx0 + 1, cy0 + 1 + hum, 0);
-            pose.scale(0.625f, 0.625f, 1);
-            g.renderItem(m.icon(), 0, 0);
-            pose.popPose();
-
-            Component status = chipStatus(m);
-            if (m.target() == SnapshotData.Target.LIKELY && m.state() == MachineState.WORKING) {
-                status = text("machine.likely_short").withStyle(ChatFormatting.GREEN);
-            } else if (!forThisStep && m.state() == MachineState.WORKING) {
-                // our items may be sitting in it, but it's processing something else right now
-                status = (m.target() == SnapshotData.Target.OTHER || m.target() == SnapshotData.Target.MISMATCH) && s.inMachines() > 0
-                        ? text("machine.queued").withStyle(ChatFormatting.YELLOW)
-                        : text("machine.busy").withStyle(ChatFormatting.GRAY);
-            }
-            String more = s.machines().size() > 1
-                    ? " §e" + (s.machines().indexOf(m) + 1) + "/" + s.machines().size() : "";
-            pose.pushPose();
-            pose.translate(cx0 + 13, cy0 + 3, 0);
-            pose.scale(0.6f, 0.6f, 1);
-            // use all the space up to the status text; cut with "…" only if it really doesn't fit
-            int total = (int) ((cx1 - cx0 - 14) / 0.6f);
-            int maxNameW = total - font.width(status) - font.width(more) - 6;
-            String mname = m.name().getString();
-            if (font.width(mname) > maxNameW) {
-                mname = font.plainSubstrByWidth(mname, Math.max(10, maxNameW - font.width("…"))).stripTrailing() + "…";
-            }
-            if (readable(0.6f)) g.drawString(font, mname + more, 0, 0, 0xFFE8E8E8, false);
-            if (readable(0.6f)) g.drawString(font, status, (int) ((cx1 - cx0 - 14) / 0.6f) - font.width(status) - 2, 0, 0xFFAAAAAA, false);
-            pose.popPose();
-
-            if (hoverChip) {
-                tooltip = null;
-                hoverPanel = new PanelRequest(m, s, forThisStep);
+        if (s != null) {
+            for (var cell : MachineMatrix.cells(s)) {
+                int chipX = x + MachineMatrix.INSET;
+                int chipY = y + H + 1;
+                boolean hover = mouseInGraph && cell.contains(wmx - chipX, wmy - chipY);
+                var machine = selectedMachine(s, cell);
+                drawMachineChip(g, font, s, cell, machine, chipX, chipY, now, hover);
+                if (hover) {
+                    tooltip = null;
+                    hoverPanel = new PanelRequest(machine, s, machine.workingOnThisStep(s.inMachines()),
+                            cell.machines().size() > 1);
+                }
             }
         }
         return tooltip;
+    }
+
+    private static void drawMachineChip(GuiGraphics g, Font font, SnapshotData.PatternState step,
+            MachineMatrix.Cell cell, MachineInfo m, int x, int y, long now, boolean hover) {
+        int cx0 = x + cell.x(), cy0 = y + cell.y();
+        int cx1 = cx0 + cell.width(), cy1 = cy0 + TreeModel.CHIP_H;
+        boolean forThisStep = m.workingOnThisStep(step.inMachines());
+        boolean jam = cell.matrix() ? m.state().problem : ClientState.MODEL.hasProblem(step) && m == step.problem();
+        g.fill(cx0, cy0, cx1, cy1, hover ? 0xFF4F5AA0 : jam ? 0xFF7A2020 : 0xFF3A3F45);
+        boolean physicalProgress = m.state() == MachineState.WORKING || m.state() == MachineState.WAITING
+                || m.state() == MachineState.SUSPENDED;
+        if (m.hasProgress() && (cell.matrix() ? physicalProgress : forThisStep && m.state() == MachineState.WORKING)) {
+            g.fill(cx0, cy1 - 1, cx0 + (int) (cell.width() * m.fraction()), cy1, 0xFF66BB6A);
+        }
+        var pose = g.pose();
+        pose.pushPose();
+        float hum = forThisStep && m.state() == MachineState.WORKING ? (float) Math.sin(now / 70.0) * 0.5f : 0;
+        pose.translate(cx0 + 1, cy0 + 1 + hum, 0);
+        pose.scale(0.625f, 0.625f, 1);
+        g.renderItem(m.icon(), 0, 0);
+        pose.popPose();
+
+        if (cell.matrix()) {
+            if (readable(0.6f)) {
+                Component status = m.state() == MachineState.WORKING && m.hasProgress()
+                        ? text("units.percent", Math.round(m.fraction() * 100)) : chipStatus(m);
+                pose.pushPose();
+                pose.translate(cx0 + 13, cy0 + 3, 0);
+                pose.scale(0.6f, 0.6f, 1);
+                g.drawString(font, font.plainSubstrByWidth(status.getString(), (int) ((cell.width() - 15) / 0.6f)),
+                        0, 0, 0xFFE8E8E8, false);
+                pose.popPose();
+            }
+            return;
+        }
+
+        Component status = chipStatus(m);
+        if (m.target() == SnapshotData.Target.LIKELY && m.state() == MachineState.WORKING) {
+            status = text("machine.likely_short").withStyle(ChatFormatting.GREEN);
+        } else if (!forThisStep && m.state() == MachineState.WORKING) {
+            // our items may be sitting in it, but it's processing something else right now
+            status = (m.target() == SnapshotData.Target.OTHER || m.target() == SnapshotData.Target.MISMATCH) && step.inMachines() > 0
+                    ? text("machine.queued").withStyle(ChatFormatting.YELLOW)
+                    : text("machine.busy").withStyle(ChatFormatting.GRAY);
+        }
+        String more = cell.machines().size() > 1
+                ? " §e" + (cell.machines().indexOf(m) + 1) + "/" + cell.machines().size() : "";
+        pose.pushPose();
+        pose.translate(cx0 + 13, cy0 + 3, 0);
+        pose.scale(0.6f, 0.6f, 1);
+        // use all the space up to the status text; cut with "…" only if it really doesn't fit
+        int total = (int) ((cx1 - cx0 - 14) / 0.6f);
+        int maxNameW = total - font.width(status) - font.width(more) - 6;
+        String mname = m.name().getString();
+        if (font.width(mname) > maxNameW) {
+            mname = font.plainSubstrByWidth(mname, Math.max(10, maxNameW - font.width("…"))).stripTrailing() + "…";
+        }
+        if (readable(0.6f)) g.drawString(font, mname + more, 0, 0, 0xFFE8E8E8, false);
+        if (readable(0.6f)) g.drawString(font, status, (int) ((cx1 - cx0 - 14) / 0.6f) - font.width(status) - 2, 0, 0xFFAAAAAA, false);
+        pose.popPose();
     }
 
     private record MachineLocation(net.minecraft.core.BlockPos pos, net.minecraft.resources.ResourceLocation dimension) {
@@ -736,7 +759,9 @@ public final class TreeOverlay {
     private static final Map<Integer, MachineLocation> selectedMachines = new HashMap<>();
     private static long selectionJobUid;
 
-    private static MachineInfo selectedMachine(SnapshotData.PatternState step) {
+    private static MachineInfo selectedMachine(SnapshotData.PatternState step, MachineMatrix.Cell cell) {
+        var options = cell.machines();
+        if (options.size() == 1) return options.getFirst();
         var model = ClientState.MODEL;
         if (selectionJobUid != model.jobUid) {
             selectedMachines.clear();
@@ -744,17 +769,19 @@ public final class TreeOverlay {
         }
         var selected = selectedMachines.get(step.id());
         if (selected != null) {
-            for (var machine : step.machines()) {
+            for (var machine : options) {
                 if (machine.pos().equals(selected.pos()) && machine.dimension().equals(selected.dimension())) {
                     return machine;
                 }
             }
             selectedMachines.remove(step.id());
         }
-        return model.hasProblem(step) ? step.problem() : step.machines().getFirst();
+        for (var machine : options) if (machine.recipeCompatible()) return machine;
+        var problem = model.hasProblem(step) ? step.problem() : null;
+        return problem != null && options.contains(problem) ? problem : options.getFirst();
     }
 
-    private record PanelRequest(MachineInfo machine, SnapshotData.PatternState step, boolean forThisStep) {}
+    private record PanelRequest(MachineInfo machine, SnapshotData.PatternState step, boolean forThisStep, boolean canSwitch) {}
 
     @Nullable
     private static PanelRequest hoverPanel;
@@ -797,8 +824,8 @@ public final class TreeOverlay {
         }
         boolean gregTechUncertain = m.target() == SnapshotData.Target.AMBIGUOUS
                 || m.target() == SnapshotData.Target.UNATTRIBUTED || m.target() == SnapshotData.Target.MISMATCH;
-        boolean bar = (req.forThisStep() || gregTechUncertain) && running && m.hasProgress();
-        var switchHint = req.step().machines().size() > 1 ? text("machine.switch_hint") : null;
+        boolean bar = (req.forThisStep() || gregTechUncertain || m.recipeCompatible()) && running && m.hasProgress();
+        var switchHint = req.canSwitch() ? text("machine.switch_hint") : null;
         if (switchHint != null) rowW = Math.max(rowW, font.width(switchHint));
         int w = Math.max(headW, Math.max(rowW, statusLine != null ? font.width(statusLine) : 0)) + 12;
         int h = 6 + 10 + (emiBox != null ? emiH + 4 : 0) + (recipe.isEmpty() ? 0 : SLOT + 4) + (groups.isEmpty() ? 0 : 7 + SLOT + 2)
@@ -1271,16 +1298,17 @@ public final class TreeOverlay {
             }
         }
         if (inGraph(mx, my)) {
-            var step = chipAt(mx, my);
-            if (step != null) {
+            var hit = chipAt(mx, my);
+            if (hit != null) {
+                var machine = selectedMachine(hit.step(), hit.cell());
                 if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                    highlight(selectedMachine(step), Screen.hasShiftDown());
+                    highlight(machine, Screen.hasShiftDown());
                     return;
                 }
-                if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && step.machines().size() > 1) {
-                    var machines = step.machines();
-                    int next = (machines.indexOf(selectedMachine(step)) + 1) % machines.size();
-                    selectedMachines.put(step.id(), new MachineLocation(machines.get(next)));
+                var machines = hit.cell().machines();
+                if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && machines.size() > 1) {
+                    int next = (machines.indexOf(machine) + 1) % machines.size();
+                    selectedMachines.put(hit.step().id(), new MachineLocation(machines.get(next)));
                     playClick();
                     return;
                 }
@@ -1348,15 +1376,19 @@ public final class TreeOverlay {
         return x >= gx0 && x < gx1 && y >= gy0 && y < gy1;
     }
 
+    private record MachineHit(SnapshotData.PatternState step, MachineMatrix.Cell cell) {}
+
     @Nullable
-    private static SnapshotData.PatternState chipAt(double mx, double my) {
+    private static MachineHit chipAt(double mx, double my) {
         double wx = (mx - gx0) / zoom + camX, wy = (my - gy0) / zoom + camY;
         for (var n : ClientState.MODEL.nodes) {
             var s = ClientState.MODEL.state(n);
             if (s == null || s.machines().isEmpty()) continue;
-            int cx0 = Math.round(n.x) + 6, cy0 = Math.round(n.y) + TreeModel.NODE_H + 1;
-            if (wx >= cx0 && wx < cx0 + TreeModel.NODE_W - 12 && wy >= cy0 && wy < cy0 + TreeModel.CHIP_H) {
-                return s;
+            double chipX = wx - Math.round(n.x) - MachineMatrix.INSET;
+            double chipY = wy - Math.round(n.y) - TreeModel.NODE_H - 1;
+            if (chipX < 0 || chipX >= MachineMatrix.WIDTH || chipY < 0 || chipY >= MachineMatrix.height(s)) continue;
+            for (var cell : MachineMatrix.cells(s)) {
+                if (cell.contains(chipX, chipY)) return new MachineHit(s, cell);
             }
         }
         return null;

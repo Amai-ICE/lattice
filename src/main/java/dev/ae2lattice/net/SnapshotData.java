@@ -126,11 +126,20 @@ public final class SnapshotData {
     /**
      * @param target  whether what the machine is doing right now belongs to this step
      * @param busyWith what the machine is making right now if it's NOT this step (empty otherwise)
+     * @param recipeCompatible whether the current recipe matches the pattern, independent of ownership
      */
     public record MachineInfo(BlockPos pos, ResourceLocation dimension, ItemStack icon, Component name,
             MachineState state, int progress, int maxProgress, @Nullable Component reason,
             Target target, ItemStack busyWith, List<InvGroup> inventory, List<InvGroup> recipe,
-            @Nullable ResourceLocation recipeId) {
+            @Nullable ResourceLocation recipeId, boolean recipeCompatible) {
+        public MachineInfo(BlockPos pos, ResourceLocation dimension, ItemStack icon, Component name,
+                MachineState state, int progress, int maxProgress, @Nullable Component reason,
+                Target target, ItemStack busyWith, List<InvGroup> inventory, List<InvGroup> recipe,
+                @Nullable ResourceLocation recipeId) {
+            this(pos, dimension, icon, name, state, progress, maxProgress, reason, target, busyWith,
+                    inventory, recipe, recipeId, false);
+        }
+
         void write(RegistryFriendlyByteBuf b) {
             b.writeBoolean(recipeId != null);
             if (recipeId != null) b.writeResourceLocation(recipeId);
@@ -149,6 +158,7 @@ public final class SnapshotData {
             if (reason != null) ComponentSerialization.STREAM_CODEC.encode(b, reason);
             b.writeEnum(target);
             ItemStack.OPTIONAL_STREAM_CODEC.encode(b, busyWith);
+            b.writeBoolean(recipeCompatible);
         }
 
         static MachineInfo read(RegistryFriendlyByteBuf b) {
@@ -161,7 +171,7 @@ public final class SnapshotData {
             for (int i = 0; i < nr; i++) rec.add(InvGroup.read(b));
             return new MachineInfo(b.readBlockPos(), b.readResourceLocation(), ItemStack.OPTIONAL_STREAM_CODEC.decode(b), ComponentSerialization.STREAM_CODEC.decode(b),
                     b.readEnum(MachineState.class), b.readVarInt(), b.readVarInt(),
-                    b.readBoolean() ? ComponentSerialization.STREAM_CODEC.decode(b) : null, b.readEnum(Target.class), ItemStack.OPTIONAL_STREAM_CODEC.decode(b), inv, rec, rid);
+                    b.readBoolean() ? ComponentSerialization.STREAM_CODEC.decode(b) : null, b.readEnum(Target.class), ItemStack.OPTIONAL_STREAM_CODEC.decode(b), inv, rec, rid, b.readBoolean());
         }
 
         /** Machine reports progress (ticks, or a percentage when maxProgress is negative, e.g. AE2 assemblers). */

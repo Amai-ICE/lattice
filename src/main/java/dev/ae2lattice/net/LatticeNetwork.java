@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.handling.IPayloadHandler;
 
 public final class LatticeNetwork {
     /** Bump when the payload format changes. */
-    private static final String PROTOCOL = "11";
+    private static final String PROTOCOL = "12";
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar(PROTOCOL).optional();
