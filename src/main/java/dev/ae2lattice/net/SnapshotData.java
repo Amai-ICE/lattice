@@ -192,6 +192,10 @@ public final class SnapshotData {
         public boolean workingOnThisStep(long stepInMachines) {
             return target.workingOnThisStep(stepInMachines);
         }
+
+        public boolean processingCompatibleRecipe() {
+            return state == MachineState.WORKING && recipeCompatible;
+        }
     }
 
     /**
@@ -241,6 +245,11 @@ public final class SnapshotData {
                         || m.target() == Target.THIS_STEP || m.target() == Target.UNKNOWN || m.target() == Target.OTHER)) return m;
             }
             return null;
+        }
+
+        public boolean processingCompatibleRecipe() {
+            return (remainingRuns > 0 || inMachines > 0)
+                    && machines.stream().anyMatch(MachineInfo::processingCompatibleRecipe);
         }
 
         /** First machine that reports real progress on this step. */

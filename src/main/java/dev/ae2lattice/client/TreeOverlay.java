@@ -640,13 +640,15 @@ public final class TreeOverlay {
             lines.add(label("node.ready", fmt(n.key, ks.stored())));
         }
         long inMachines = s != null ? s.inMachines() : ks != null ? ks.active() : 0;
+        boolean processing = s != null && s.processingCompatibleRecipe();
         var problem = model.hasProblem(s) ? s.problem() : null;
-        if (problem != null) lines.add("§4" + problemText(problem).getString());
+        if (processing) lines.add("§2" + label("node.processing"));
+        else if (problem != null) lines.add("§4" + problemText(problem).getString());
         else if (inMachines > 0 && st == Status.QUEUED) lines.add("§6" + label("node.queued", fmt(n.key, inMachines)));
         else if (st == Status.AWAITING_OUTPUT) lines.add("§6" + label("node.awaiting_output", fmt(n.key, inMachines)));
         else if (inMachines > 0) lines.add("§2" + label("node.active", fmt(n.key, inMachines)));
         // Measured fact for machines we can't read: how long since anything came back.
-        if (problem == null && s != null && s.inMachines() > 0 && s.progressing() == null
+        if (!processing && problem == null && s != null && s.inMachines() > 0 && s.progressing() == null
                 && s.sinceOutputTicks() >= 600) {
             lines.add("§6" + label("node.no_output", fmtDuration(s.sinceOutputTicks() * 50L)));
         }
@@ -694,17 +696,18 @@ public final class TreeOverlay {
             MachineMatrix.Cell cell, MachineInfo m, int x, int y, long now, boolean hover) {
         int cx0 = x + cell.x(), cy0 = y + cell.y();
         int cx1 = cx0 + cell.width(), cy1 = cy0 + TreeModel.CHIP_H;
-        boolean forThisStep = m.workingOnThisStep(step.inMachines());
+        boolean processing = m.state() == MachineState.WORKING
+                && (m.workingOnThisStep(step.inMachines()) || m.processingCompatibleRecipe());
         boolean jam = cell.matrix() ? m.state().problem : ClientState.MODEL.hasProblem(step) && m == step.problem();
         g.fill(cx0, cy0, cx1, cy1, hover ? 0xFF4F5AA0 : jam ? 0xFF7A2020 : 0xFF3A3F45);
         boolean physicalProgress = m.state() == MachineState.WORKING || m.state() == MachineState.WAITING
                 || m.state() == MachineState.SUSPENDED;
-        if (m.hasProgress() && (cell.matrix() ? physicalProgress : forThisStep && m.state() == MachineState.WORKING)) {
+        if (m.hasProgress() && (cell.matrix() ? physicalProgress : processing)) {
             g.fill(cx0, cy1 - 1, cx0 + (int) (cell.width() * m.fraction()), cy1, 0xFF66BB6A);
         }
         var pose = g.pose();
         pose.pushPose();
-        float hum = forThisStep && m.state() == MachineState.WORKING ? (float) Math.sin(now / 70.0) * 0.5f : 0;
+        float hum = processing ? (float) Math.sin(now / 70.0) * 0.5f : 0;
         pose.translate(cx0 + 1, cy0 + 1 + hum, 0);
         pose.scale(0.625f, 0.625f, 1);
         g.renderItem(m.icon(), 0, 0);
@@ -727,8 +730,7 @@ public final class TreeOverlay {
         Component status = chipStatus(m);
         if (m.target() == SnapshotData.Target.LIKELY && m.state() == MachineState.WORKING) {
             status = text("machine.likely_short").withStyle(ChatFormatting.GREEN);
-        } else if (!forThisStep && m.state() == MachineState.WORKING) {
-            // our items may be sitting in it, but it's processing something else right now
+        } else if (!processing && m.state() == MachineState.WORKING) {
             status = (m.target() == SnapshotData.Target.OTHER || m.target() == SnapshotData.Target.MISMATCH) && step.inMachines() > 0
                     ? text("machine.queued").withStyle(ChatFormatting.YELLOW)
                     : text("machine.busy").withStyle(ChatFormatting.GRAY);
@@ -776,6 +778,7 @@ public final class TreeOverlay {
             }
             selectedMachines.remove(step.id());
         }
+        for (var machine : options) if (machine.processingCompatibleRecipe()) return machine;
         for (var machine : options) if (machine.recipeCompatible()) return machine;
         var problem = model.hasProblem(step) ? step.problem() : null;
         return problem != null && options.contains(problem) ? problem : options.getFirst();
@@ -973,6 +976,7 @@ public final class TreeOverlay {
         }
         var s = model.state(n);
         if (s != null) {
+            if (s.processingCompatibleRecipe()) out.add(text("node.processing").withStyle(ChatFormatting.GREEN));
             if (s.servedBy() != null) {
                 out.add(text("node.other_cpu", s.servedBy()).withStyle(ChatFormatting.YELLOW));
             }

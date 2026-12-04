@@ -65,6 +65,7 @@
   "gui.ae2lattice.machine.warning": "⚠ %s",
   "gui.ae2lattice.node.awaiting_output": "Awaiting %s",
   "gui.ae2lattice.node.active": "%s in machine",
+  "gui.ae2lattice.node.processing": "Processing",
   "gui.ae2lattice.node.done": "✔ Done",
   "gui.ae2lattice.node.handed_off": "✔ All handed to next step",
   "gui.ae2lattice.node.last_output": "Last output: %s ago",

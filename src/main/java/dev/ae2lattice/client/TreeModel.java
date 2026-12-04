@@ -276,6 +276,7 @@ public final class TreeModel {
             return Status.DONE;
         }
         var s = states.get(n.patternId);
+        if (s != null && s.processingCompatibleRecipe()) return Status.CRAFTING;
         if (hasProblem(s)) return Status.STALLED;
         if (s != null && s.inMachines() > 0) {
             if (isQueued(s)) return Status.QUEUED;
