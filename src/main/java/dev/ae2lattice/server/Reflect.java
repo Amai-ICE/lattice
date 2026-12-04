@@ -51,5 +51,34 @@ final class Reflect {
         }
     }
 
+    private record DeclaredField(Class<?> type, String owner, String name, Class<?> fieldType) {}
+
+    private static final Map<DeclaredField, Optional<java.lang.reflect.Field>> DECLARED_FIELDS =
+            new ConcurrentHashMap<>();
+
+    @Nullable
+    static Object declaredField(Object target, String owner, String name, Class<?> fieldType) {
+        var field = DECLARED_FIELDS.computeIfAbsent(new DeclaredField(target.getClass(), owner, name, fieldType), key -> {
+            try {
+                for (var type = key.type(); type != null; type = type.getSuperclass()) {
+                    if (!type.getName().equals(key.owner())) continue;
+                    var candidate = type.getDeclaredField(key.name());
+                    if (candidate.getType() == key.fieldType() && candidate.trySetAccessible()) {
+                        return Optional.of(candidate);
+                    }
+                    break;
+                }
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+                // Optional integration with an incompatible implementation.
+            }
+            return Optional.empty();
+        });
+        try {
+            return field.isPresent() ? field.get().get(target) : null;
+        } catch (IllegalAccessException ignored) {
+            return null;
+        }
+    }
+
     private Reflect() {}
 }

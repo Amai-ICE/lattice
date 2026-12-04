@@ -1,12 +1,7 @@
 package dev.ae2lattice.server;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -28,7 +23,17 @@ import net.neoforged.neoforge.capabilities.Capabilities;
  */
 public final class MachineResolver {
 
-    public record Target(BlockPos pos, ResourceKey<Level> dim, ItemStack icon, Component name) {}
+    public record Location(ResourceKey<Level> dim, BlockPos pos) {}
+
+    public record Target(Location endpoint, Direction face, Location machine, ItemStack icon, Component name,
+            boolean multiblock, java.lang.ref.WeakReference<BlockEntity> endpointEntity,
+            java.lang.ref.WeakReference<BlockEntity> machineEntity) {
+        boolean sameAssociation(Target current) {
+            return endpoint.equals(current.endpoint) && machine.equals(current.machine)
+                    && endpointEntity.get() != null && endpointEntity.get() == current.endpointEntity.get()
+                    && machineEntity.get() != null && machineEntity.get() == current.machineEntity.get();
+        }
+    }
 
     public static List<Target> resolve(ICraftingProvider provider) {
         var out = new ArrayList<Target>(2);
@@ -39,6 +44,7 @@ public final class MachineResolver {
                 if (be == null || be.getLevel() == null) return out;
                 Level level = be.getLevel();
                 BlockPos pos = be.getBlockPos();
+                boolean foundEndpoint = false;
                 for (Direction dir : host.getTargets()) {
                     BlockPos adj = pos.relative(dir);
                     if (!level.isLoaded(adj)) continue;
@@ -47,23 +53,24 @@ public final class MachineResolver {
                     var side = dir.getOpposite();
                     // provider -> ME interface of a subnet -> storage bus(es) -> the real machine
                     var viaSubnet = throughSubnet(level, abe, side, ppl.getGrid());
-                    if (!viaSubnet.isEmpty()) {
+                    if (viaSubnet != null) {
+                        foundEndpoint = true;
                         out.addAll(viaSubnet);
                         continue;
                     }
                     boolean accepts = level.getCapability(Capabilities.ItemHandler.BLOCK, adj, side) != null
                             || level.getCapability(Capabilities.FluidHandler.BLOCK, adj, side) != null;
                     if (!accepts) continue;
-                    out.add(describe(level, followMultiblock(abe).orElse(adj)));
+                    foundEndpoint = true;
+                    out.addAll(resolveEndpoint(level, adj, side, null));
                 }
-                if (out.isEmpty()) out.add(describe(level, pos)); // fall back to the provider itself
+                if (!foundEndpoint) out.addAll(resolveEndpoint(level, pos, null, null));
             } else {
                 // Non-AE2 providers, e.g. GregTech's ME Pattern Buffer (a multiblock part).
-                var lvl = invoke(provider, "getLevel");
-                var p = invoke(provider, "getPos");
+                var lvl = Reflect.invoke(provider, "getLevel");
+                var p = Reflect.invoke(provider, "getPos");
                 if (lvl instanceof Level level && p instanceof BlockPos pos) {
-                    var ctrl = controllerOf(provider);
-                    out.add(describe(level, ctrl != null ? ctrl : pos));
+                    out.addAll(resolveEndpoint(level, pos, null, null));
                 }
             }
         } catch (Throwable ignored) {
@@ -76,6 +83,7 @@ public final class MachineResolver {
      * Subnet setups: the provider feeds an ME interface on a separate network, whose storage buses face the actual
      * machine (e.g. an EBF's input bus + fluid hatch). Follow that, read-only, to the blocks those buses face.
      */
+    @Nullable
     private static List<Target> throughSubnet(Level level, BlockEntity adjacent, Direction faceTowardProvider,
             @Nullable appeng.api.networking.IGrid providerGrid) {
         Object candidate = adjacent;
@@ -84,12 +92,13 @@ public final class MachineResolver {
             if (part != null) candidate = part;
         }
         if (!(candidate instanceof appeng.helpers.InterfaceLogicHost)
-                || !(candidate instanceof appeng.api.networking.security.IActionHost ah)) return List.of();
+                || !(candidate instanceof appeng.api.networking.security.IActionHost ah)) return null;
         var node = ah.getActionableNode();
         var grid = node == null ? null : node.getGrid();
-        if (grid == null || grid == providerGrid) return List.of(); // same network: not a subnet setup
+        if (grid == null || grid == providerGrid) return null; // same network: not a subnet setup
         Component ifaceName = customName(candidate); // e.g. renamed in an anvil: "Kanthal EBF"
-        var res = new java.util.LinkedHashMap<BlockPos, Target>();
+        var res = new ArrayList<Target>();
+        var visited = new java.util.HashSet<java.util.Map.Entry<BlockPos, Direction>>();
         for (var cls : grid.getMachineClasses()) {
             if (!appeng.parts.storagebus.StorageBusPart.class.isAssignableFrom(cls)) continue;
             for (var n : grid.getMachineNodes(cls)) {
@@ -98,19 +107,33 @@ public final class MachineResolver {
                 if (busBe == null || bus.getSide() == null) continue;
                 BlockPos tpos = busBe.getBlockPos().relative(bus.getSide());
                 if (!level.isLoaded(tpos)) continue;
-                var tbe = level.getBlockEntity(tpos);
-                BlockPos fin = tbe != null ? followMultiblock(tbe).orElse(tpos) : tpos;
-                res.computeIfAbsent(fin.immutable(), p -> {
-                    var t = describe(level, p);
-                    return ifaceName != null ? new Target(t.pos(), t.dim(), t.icon(), ifaceName) : t;
-                });
-                if (res.size() >= 8) break;
+                var face = bus.getSide().getOpposite();
+                if (visited.add(java.util.Map.entry(tpos.immutable(), face))) {
+                    res.addAll(resolveEndpoint(level, tpos, face, ifaceName));
+                }
             }
         }
-        return new ArrayList<>(res.values());
+        return res;
     }
 
-    private static Target describe(Level level, BlockPos pos) {
+    private static List<Target> resolveEndpoint(Level level, BlockPos endpoint, @Nullable Direction face,
+            @Nullable Component interfaceName) {
+        if (!level.isLoaded(endpoint)) return List.of();
+        var be = level.getBlockEntity(endpoint);
+        var machine = GregTech.machine(be);
+        if (GregTech.isPart(machine)) {
+            var targets = new ArrayList<Target>();
+            for (var pos : GregTech.controllers(level, endpoint, machine)) {
+                targets.add(describe(level, endpoint, face, pos, null, true));
+            }
+            return targets;
+        }
+        boolean controller = GregTech.isController(machine);
+        return List.of(describe(level, endpoint, face, endpoint, controller ? null : interfaceName, controller));
+    }
+
+    private static Target describe(Level level, BlockPos endpoint, @Nullable Direction face, BlockPos pos,
+            @Nullable Component interfaceName, boolean multiblock) {
         var state = level.getBlockState(pos);
         ItemStack icon;
         try {
@@ -123,7 +146,11 @@ public final class MachineResolver {
         // a custom (anvil) name on the block wins
         var custom = customName(level.getBlockEntity(pos));
         if (custom != null) name = custom;
-        return new Target(pos.immutable(), level.dimension(), icon.copyWithCount(1), name);
+        return new Target(new Location(level.dimension(), endpoint.immutable()), face,
+                new Location(level.dimension(), pos.immutable()), icon.copyWithCount(1),
+                interfaceName != null ? interfaceName : name, multiblock,
+                new java.lang.ref.WeakReference<>(level.getBlockEntity(endpoint)),
+                new java.lang.ref.WeakReference<>(level.getBlockEntity(pos)));
     }
 
     /** Custom name given in an anvil (blocks, AE2 parts, GregTech machines), if any. */
@@ -132,51 +159,11 @@ public final class MachineResolver {
         if (o == null) return null;
         if (o instanceof net.minecraft.world.Nameable n && n.hasCustomName()) return n.getCustomName();
         // AE2 parts / GT machines expose it without implementing Nameable
-        if (invoke(o, "hasCustomName") instanceof Boolean b && b && invoke(o, "getCustomName") instanceof Component c) return c;
-        var mm = invoke(o, "getMetaMachine");
-        if (mm != null && invoke(mm, "hasCustomName") instanceof Boolean b2 && b2
-                && invoke(mm, "getCustomName") instanceof Component c2) return c2;
+        if (Reflect.invoke(o, "hasCustomName") instanceof Boolean b && b && Reflect.invoke(o, "getCustomName") instanceof Component c) return c;
+        var mm = Reflect.invoke(o, "getMetaMachine");
+        if (mm != null && Reflect.invoke(mm, "hasCustomName") instanceof Boolean b2 && b2
+                && Reflect.invoke(mm, "getCustomName") instanceof Component c2) return c2;
         return null;
-    }
-
-    /** GregTech: if this block is a multiblock part, return the controller's position. */
-    private static Optional<BlockPos> followMultiblock(BlockEntity be) {
-        var mm = invoke(be, "getMetaMachine");
-        if (mm == null) return Optional.empty();
-        return Optional.ofNullable(controllerOf(mm));
-    }
-
-    @Nullable
-    private static BlockPos controllerOf(Object machine) {
-        var ctrls = invoke(machine, "getControllers");
-        if (ctrls instanceof Collection<?> c && !c.isEmpty()) {
-            Object ctrl = c.iterator().next();
-            Object self = invoke(ctrl, "self");
-            Object p = invoke(self != null ? self : ctrl, "getPos");
-            if (p instanceof BlockPos bp) return bp;
-        }
-        return null;
-    }
-
-    private static final Map<String, Optional<Method>> METHODS = new ConcurrentHashMap<>();
-
-    @Nullable
-    private static Object invoke(@Nullable Object target, String name) {
-        if (target == null) return null;
-        var cls = target.getClass();
-        var m = METHODS.computeIfAbsent(cls.getName() + "#" + name, k -> {
-            try {
-                return Optional.of(cls.getMethod(name));
-            } catch (Throwable t) {
-                return Optional.empty();
-            }
-        });
-        if (m.isEmpty()) return null;
-        try {
-            return m.get().invoke(target);
-        } catch (Throwable t) {
-            return null;
-        }
     }
 
     private MachineResolver() {}

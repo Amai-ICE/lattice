@@ -84,6 +84,8 @@ final class SnapshotBuilder {
 
         var server = cpu.getLevel() != null ? cpu.getLevel().getServer() : null;
         Set<AEKey> keys = new LinkedHashSet<>();
+        var discoveries = new java.util.IdentityHashMap<appeng.api.networking.crafting.ICraftingProvider,
+                List<MachineResolver.Target>>();
         for (var pt : jt.patterns.values()) {
             var tp = tasks.get(pt.details);
             long remainingRuns = tp == null ? 0 : ((TaskProgressAccessor) tp).ae2lattice$getValue();
@@ -96,10 +98,7 @@ final class SnapshotBuilder {
                 pt.lastOutputTick = now; // the "no output since" clock only runs while something is out
             }
 
-            if ((pt.machines.isEmpty() && now - pt.lastScanTick > 100) || now - pt.lastScanTick > 1200) {
-                pt.lastScanTick = now;
-                scanProviders(cpu, pt);
-            }
+            scanProviders(cpu, pt, discoveries);
 
             // Which CPU does AE2 hand this item's outputs to next? (its own order: first CPU still waiting for it)
             var servedBy = primary == null || inMachines <= 0 ? null : firstWaitingCpu(cpu, primary.what());
@@ -243,12 +242,14 @@ final class SnapshotBuilder {
     }
 
     /** Before a pattern has ever been pushed we can still show where it *would* go. */
-    private static void scanProviders(CraftingCPUCluster cpu, PatternTrack pt) {
+    private static void scanProviders(CraftingCPUCluster cpu, PatternTrack pt,
+            java.util.Map<appeng.api.networking.crafting.ICraftingProvider, List<MachineResolver.Target>> discoveries) {
+        pt.machines.clear();
         var grid = cpu.getGrid();
         if (grid == null || !(grid.getCraftingService() instanceof CraftingService cs)) return;
         int n = 0;
         for (var provider : cs.getProviders(pt.details)) {
-            for (var t : MachineResolver.resolve(provider)) pt.addMachine(t, provider, false);
+            for (var t : discoveries.computeIfAbsent(provider, MachineResolver::resolve)) pt.addMachine(t, provider);
             if (++n >= 4) break;
         }
     }

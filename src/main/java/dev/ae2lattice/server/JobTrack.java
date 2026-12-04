@@ -44,10 +44,7 @@ public final class JobTrack {
     void onPush(IPatternDetails d, ICraftingProvider provider) {
         long now = ServerHooks.tick();
         var pt = track(d);
-        pt.pushed(now);
-        for (var t : MachineResolver.resolve(provider)) {
-            pt.addMachine(t, provider, true);
-        }
+        pt.pushed(now, MachineResolver.resolve(provider));
         addEvent(new Event(pt.id, true, null, 1), now);
     }
 

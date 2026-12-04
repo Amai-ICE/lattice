@@ -27,7 +27,7 @@ public final class PatternTrack {
     /** Oldest first. Used to attribute returned items to the right pattern (for animations). */
     final ArrayDeque<InFlight> inflight = new ArrayDeque<>();
     final Map<String, MachineSlot> machines = new LinkedHashMap<>();
-    long lastScanTick = Long.MIN_VALUE / 2;
+    final Map<MachineResolver.Location, MachineResolver.Target> history = new LinkedHashMap<>();
     /** Last time output came back (or when the current wait started). Measured, not estimated. */
     long lastOutputTick;
 
@@ -35,8 +35,11 @@ public final class PatternTrack {
         final long tick;
         final Map<AEKey, Long> remaining = new HashMap<>();
 
-        InFlight(long tick) {
+        final java.util.List<MachineResolver.Target> targets;
+
+        InFlight(long tick, java.util.List<MachineResolver.Target> targets) {
             this.tick = tick;
+            this.targets = targets;
         }
 
         boolean done() {
@@ -51,8 +54,7 @@ public final class PatternTrack {
         final ItemStack icon;
         final Component name;
         WeakReference<ICraftingProvider> provider;
-        /** true once AE2 actually pushed this pattern to it (not just "could") */
-        boolean used;
+        final java.util.List<MachineResolver.Target> targets = new java.util.ArrayList<>();
 
         MachineSlot(BlockPos pos, ResourceKey<Level> dim, ItemStack icon, Component name, ICraftingProvider provider) {
             this.pos = pos;
@@ -74,8 +76,11 @@ public final class PatternTrack {
         return false;
     }
 
-    void pushed(long now) {
-        var f = new InFlight(now);
+    void pushed(long now, java.util.List<MachineResolver.Target> targets) {
+        var f = new InFlight(now, targets);
+        for (var target : targets) {
+            if (history.size() < 12) history.putIfAbsent(target.machine(), target);
+        }
         for (GenericStack o : details.getOutputs()) {
             if (o != null) f.remaining.merge(o.what(), o.amount(), Long::sum);
         }
@@ -87,16 +92,16 @@ public final class PatternTrack {
         lastOutputTick = now;
     }
 
-    void addMachine(MachineResolver.Target t, ICraftingProvider provider, boolean used) {
-        String k = t.dim().location() + "@" + t.pos().asLong();
+    void addMachine(MachineResolver.Target t, ICraftingProvider provider) {
+        String k = t.machine().dim().location() + "@" + t.machine().pos().asLong();
         var slot = machines.get(k);
         if (slot == null) {
             if (machines.size() >= 8) return;
-            slot = new MachineSlot(t.pos(), t.dim(), t.icon(), t.name(), provider);
+            slot = new MachineSlot(t.machine().pos(), t.machine().dim(), t.icon(), t.name(), provider);
             machines.put(k, slot);
         } else {
             slot.provider = new WeakReference<>(provider);
         }
-        slot.used |= used;
+        if (!slot.targets.contains(t)) slot.targets.add(t);
     }
 }

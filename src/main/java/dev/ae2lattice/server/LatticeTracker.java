@@ -55,10 +55,12 @@ public final class LatticeTracker {
         var jt = TRACKS.get(cpu);
         if (jt != null) {
             steps = jt.patterns.size();
-            for (var pt : jt.patterns.values()) for (var m : pt.machines.values()) {
-                if (!m.used || machines.size() >= 12) continue;
-                machines.putIfAbsent(m.dim.location() + "@" + m.pos.asLong(),
-                        new dev.ae2lattice.net.SnapshotData.UsedMachine(m.icon, m.name, m.pos, m.dim.location()));
+            for (var pt : jt.patterns.values()) for (var m : pt.history.values()) {
+                if (machines.size() >= 12) break;
+                var location = m.machine();
+                machines.putIfAbsent(location.dim().location() + "@" + location.pos().asLong(),
+                        new dev.ae2lattice.net.SnapshotData.UsedMachine(
+                                m.icon(), m.name(), location.pos(), location.dim().location()));
             }
         }
         FINISHED.put(cpu, new Finished(java.util.concurrent.ThreadLocalRandom.current().nextLong(), success, output,

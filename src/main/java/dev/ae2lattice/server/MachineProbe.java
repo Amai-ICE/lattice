@@ -120,8 +120,11 @@ final class MachineProbe {
     /** GregTech CEu: MetaMachineBlockEntity -> MetaMachine -> RecipeLogic. Reflection, so GT stays optional. */
     @Nullable
     private static Reading gregtech(BlockEntity be) {
-        Object machine = Reflect.invoke(be, "getMetaMachine");
+        Object machine = GregTech.machine(be);
         if (machine == null) return null;
+        if (GregTech.isController(machine) && !GregTech.formed(machine)) {
+            return Reading.of(MachineState.UNKNOWN, 0, 0, null);
+        }
         Object logic = Reflect.invoke(machine, "getRecipeLogic");
         if (logic == null) return null;
         Object status = Reflect.invoke(logic, "getStatus");
