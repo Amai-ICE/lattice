@@ -20,15 +20,18 @@ final class GregTech {
 
     @Nullable
     static Object machine(@Nullable BlockEntity entity) {
-        return entity == null || entity.isRemoved() ? null : Reflect.invoke(entity, "getMetaMachine");
+        if (entity == null || entity.isRemoved()) return null;
+        // Newer GregTech versions store MetaMachine itself as the block entity.
+        var wrapped = Reflect.invoke(entity, "getMetaMachine");
+        return wrapped != null ? wrapped : implementsType(entity, API + "MetaMachine") ? entity : null;
     }
 
     static boolean isPart(@Nullable Object machine) {
-        return implementsType(machine, PART);
+        return implementsType(machine, PART_CLASS) || implementsType(machine, PART);
     }
 
     static boolean isController(@Nullable Object machine) {
-        return implementsType(machine, CONTROLLER);
+        return implementsType(machine, CONTROLLER_CLASS) || implementsType(machine, CONTROLLER);
     }
 
     private static boolean implementsType(@Nullable Object machine, String name) {
@@ -75,7 +78,7 @@ final class GregTech {
         return false;
     }
 
-    // In GT 7.0.2 both public association getters may rebuild their caches through unchecked world lookups.
+    // GregTech association getters may rebuild their caches through unchecked world lookups.
     static List<BlockPos> controllers(Level level, BlockPos endpoint, Object part) {
         var value = Reflect.declaredField(part, PART_CLASS, "controllerPositions", Set.class);
         if (!(value instanceof Set<?> positions)) return unsupported(part, "controllerPositions");
