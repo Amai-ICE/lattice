@@ -51,6 +51,12 @@ final class Reflect {
         }
     }
 
+    @Nullable
+    static Object member(@Nullable Object target, String name) {
+        var value = invoke(target, name);
+        return value != null ? value : field(target, name);
+    }
+
     private record DeclaredField(Class<?> type, String owner, String name, Class<?> fieldType) {}
 
     private static final Map<DeclaredField, Optional<java.lang.reflect.Field>> DECLARED_FIELDS =

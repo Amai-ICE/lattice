@@ -195,10 +195,10 @@ final class MachineProbe {
                 if (!(list instanceof Collection<?> cs)) continue;
                 for (var content : cs) {
                     // GT marks non-consumed inputs (e.g. programmed circuits) with chance 0
-                    if (skipNotConsumed && recipeContentMember(content, "chance") instanceof Integer ch && ch == 0) {
+                    if (skipNotConsumed && Reflect.member(content, "chance") instanceof Integer ch && ch == 0) {
                         continue;
                     }
-                    Object ingredient = recipeContentMember(content, "content");
+                    Object ingredient = Reflect.member(content, "content");
                     if (items.size() < 9) {
                         var stacks = ingredientItems(ingredient);
                         if (stacks.length > 0) items.add(stacks[0].copy());
@@ -222,18 +222,12 @@ final class MachineProbe {
         for (var list : outputs.values()) {
             if (!(list instanceof Collection<?> contents)) continue;
             for (var content : contents) {
-                for (var stack : ingredientItems(recipeContentMember(content, "content"))) {
+                for (var stack : ingredientItems(Reflect.member(content, "content"))) {
                     if (!stack.isEmpty()) out.add(stack.getItem());
                 }
             }
         }
         return out;
-    }
-
-    @Nullable
-    private static Object recipeContentMember(Object content, String name) {
-        var value = Reflect.invoke(content, name);
-        return value != null ? value : Reflect.field(content, name);
     }
 
     private static ItemStack[] ingredientItems(@Nullable Object ingredient) {
