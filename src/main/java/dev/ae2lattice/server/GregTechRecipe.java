@@ -132,7 +132,7 @@ record GregTechRecipe(@Nullable Definition original, @Nullable Definition execut
 
     @Nullable
     private static IngredientAmount<AEKey> ingredient(Object entry, boolean input) {
-        var content = Reflect.member(entry, "content");
+        var content = GregTechIngredient.read(Reflect.member(entry, "content"));
         var chance = Reflect.member(entry, "chance");
         if (!(chance instanceof Integer probability)) return null;
         boolean consumed = !input || probability != 0;

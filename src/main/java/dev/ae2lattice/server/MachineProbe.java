@@ -93,7 +93,7 @@ final class MachineProbe {
         else if (!output.isEmpty() && output.getCount() >= output.getMaxStackSize()) st = MachineState.OUTPUT_FULL;
         else if (lit <= 0 && fuel.isEmpty()) st = MachineState.NO_FUEL;
         else st = MachineState.WORKING; // has input and fuel, about to advance
-        if (st == MachineState.IDLE) return gregTechState(st);
+        if (st == MachineState.IDLE) return Reading.of(st, 0, 0, null);
         // which smelting recipe is it on? (vanilla recipe lookup for the item in its input slot)
         ResourceLocation rid = null;
         if (f.getLevel() != null) {
@@ -149,23 +149,35 @@ final class MachineProbe {
             case "IDLE" -> MachineState.IDLE;
             default -> MachineState.UNKNOWN;
         };
-        if (st == MachineState.IDLE) return gregTechState(st);
-        // Which recipe is it running? (what Jade shows as "Recipe Outputs")
-        Object recipe = Reflect.invoke(logic, "getLastRecipe");
-        Object origin = Reflect.invoke(logic, "getLastOriginRecipe");
-        if (origin instanceof RecipeHolder<?> holder) origin = holder.value();
-        ResourceLocation rid = null;
-        if (recipe instanceof RecipeHolder<?> holder) {
-            rid = holder.id();
-            recipe = holder.value();
-        } else {
-            Object id = Reflect.field(origin != null ? origin : recipe, "id");
-            if (id == null) id = Reflect.invoke(recipe, "getId");
-            if (id instanceof ResourceLocation location) rid = location;
+        if (st == MachineState.IDLE || st == MachineState.UNKNOWN || (st == MachineState.SUSPENDED && max <= 0)) {
+            return gregTechState(st);
         }
-        Set<Item> making = recipeOutputItems(recipe);
-        return new Reading(st, progress, max, st == MachineState.WAITING ? reason : null, making, null,
-                recipeGroups(recipe), rid, GregTechRecipe.read(origin, recipe));
+        Object rolled = Reflect.invoke(logic, "getLastRecipe");
+        Object unrolled = Reflect.invoke(logic, "getLastUnrolledRecipe");
+        Object execution = unrolled != null ? unrolled : rolled;
+        Object origin = Reflect.invoke(logic, "getLastOriginRecipe");
+        var id = recipeId(origin);
+        if (id == null) id = recipeId(execution);
+        if (id == null) id = recipeId(rolled);
+
+        Object active = recipeValue(execution);
+        Object sampled = recipeValue(rolled);
+        return new Reading(st, progress, max, st == MachineState.WAITING ? reason : null,
+                recipeOutputItems(sampled != null ? sampled : active), null, recipeGroups(active, sampled), id,
+                GregTechRecipe.read(recipeValue(origin), active));
+    }
+
+    @Nullable
+    private static Object recipeValue(@Nullable Object recipe) {
+        return recipe instanceof RecipeHolder<?> holder ? holder.value() : recipe;
+    }
+
+    @Nullable
+    private static ResourceLocation recipeId(@Nullable Object recipe) {
+        if (recipe instanceof RecipeHolder<?> holder) return holder.id();
+        Object id = Reflect.field(recipe, "id");
+        if (id == null) id = Reflect.invoke(recipe, "getId");
+        return id instanceof ResourceLocation location ? location : null;
     }
 
     private static Reading gregTechState(MachineState state) {
@@ -176,14 +188,24 @@ final class MachineProbe {
      * The running recipe's inputs and outputs with amounts (what Jade shows). GregTech consumes inputs when a
      * recipe starts, so during processing they're in no slot - this is where they are.
      */
-    private static List<InvGroup> recipeGroups(@Nullable Object recipe) {
+    private static List<InvGroup> recipeGroups(@Nullable Object recipe, @Nullable Object sampled) {
         if (recipe == null) return List.of();
-        var in = contents(Reflect.field(recipe, "inputs"), "in", true);
-        var out = contents(Reflect.field(recipe, "outputs"), "out", false);
+        var in = recipeGroup(recipe, sampled, "inputs", "in", true);
+        var out = recipeGroup(recipe, sampled, "outputs", "out", false);
         var res = new ArrayList<InvGroup>(2);
         if (!in.items().isEmpty() || !in.fluids().isEmpty()) res.add(in);
         if (!out.items().isEmpty() || !out.fluids().isEmpty()) res.add(out);
         return res;
+    }
+
+    private static InvGroup recipeGroup(Object recipe, @Nullable Object sampled, String member, String kind,
+            boolean skipNotConsumed) {
+        var unrolled = contents(Reflect.field(recipe, member), kind, skipNotConsumed);
+        if (sampled == null || sampled == recipe) return unrolled;
+        var rolled = contents(Reflect.field(sampled, member), kind, skipNotConsumed);
+        // The rolled recipe reports actual amounts for ranges that are still undecided in the unrolled view.
+        return rolled.items().size() + rolled.fluids().size() > unrolled.items().size() + unrolled.fluids().size()
+                ? rolled : unrolled;
     }
 
     private static InvGroup contents(@Nullable Object map, String kind, boolean skipNotConsumed) {
@@ -198,7 +220,7 @@ final class MachineProbe {
                     if (skipNotConsumed && Reflect.member(content, "chance") instanceof Integer ch && ch == 0) {
                         continue;
                     }
-                    Object ingredient = Reflect.member(content, "content");
+                    Object ingredient = GregTechIngredient.read(Reflect.member(content, "content"));
                     if (items.size() < 9) {
                         var stacks = ingredientItems(ingredient);
                         if (stacks.length > 0) items.add(stacks[0].copy());
@@ -222,7 +244,7 @@ final class MachineProbe {
         for (var list : outputs.values()) {
             if (!(list instanceof Collection<?> contents)) continue;
             for (var content : contents) {
-                for (var stack : ingredientItems(Reflect.member(content, "content"))) {
+                for (var stack : ingredientItems(GregTechIngredient.read(Reflect.member(content, "content")))) {
                     if (!stack.isEmpty()) out.add(stack.getItem());
                 }
             }
