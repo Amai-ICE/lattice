@@ -47,7 +47,12 @@ final class MachineProbe {
     /** @param recipe the running recipe as two groups ("in", "out"); empty if the machine doesn't expose it */
     /** @param recipeId ID of the recipe the machine is running right now (for showing it in EMI), if known */
     record Reading(MachineState state, int progress, int maxProgress, @Nullable Component reason,
-            Set<Item> making, @Nullable Item consuming, List<InvGroup> recipe, @Nullable ResourceLocation recipeId) {
+            Set<Item> making, @Nullable Item consuming, List<InvGroup> recipe, @Nullable ResourceLocation recipeId,
+            @Nullable GregTechRecipe gregTechRecipe) {
+        Reading(MachineState state, int progress, int maxProgress, @Nullable Component reason,
+                Set<Item> making, @Nullable Item consuming, List<InvGroup> recipe, @Nullable ResourceLocation recipeId) {
+            this(state, progress, maxProgress, reason, making, consuming, recipe, recipeId, null);
+        }
         static final Reading UNLOADED = new Reading(MachineState.UNLOADED, 0, 0, null, Set.of(), null, List.of(), null);
         static final Reading UNKNOWN = new Reading(MachineState.UNKNOWN, 0, 0, null, Set.of(), null, List.of(), null);
 
@@ -55,8 +60,6 @@ final class MachineProbe {
             return new Reading(s, progress, max, reason, Set.of(), null, List.of(), null);
         }
     }
-
-    private static final Set<String> UNREADABLE = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     static Reading probe(@Nullable MinecraftServer server, ResourceKey<Level> dim, BlockPos pos) {
         if (server == null) return Reading.UNKNOWN;
@@ -90,7 +93,7 @@ final class MachineProbe {
         else if (!output.isEmpty() && output.getCount() >= output.getMaxStackSize()) st = MachineState.OUTPUT_FULL;
         else if (lit <= 0 && fuel.isEmpty()) st = MachineState.NO_FUEL;
         else st = MachineState.WORKING; // has input and fuel, about to advance
-        if (st == MachineState.IDLE) return Reading.of(st, 0, 0, null);
+        if (st == MachineState.IDLE) return gregTechState(st);
         // which smelting recipe is it on? (vanilla recipe lookup for the item in its input slot)
         ResourceLocation rid = null;
         if (f.getLevel() != null) {
@@ -123,10 +126,10 @@ final class MachineProbe {
         Object machine = GregTech.machine(be);
         if (machine == null) return null;
         if (GregTech.isController(machine) && !GregTech.formed(machine)) {
-            return Reading.of(MachineState.UNKNOWN, 0, 0, null);
+            return gregTechState(MachineState.UNKNOWN);
         }
         Object logic = Reflect.invoke(machine, "getRecipeLogic");
-        if (logic == null) return null;
+        if (logic == null) return gregTechState(MachineState.UNKNOWN);
         Object status = Reflect.invoke(logic, "getStatus");
         int progress = Reflect.invoke(logic, "getProgress") instanceof Integer i ? i : 0;
         int max = Reflect.invoke(logic, "getMaxProgress") instanceof Integer i ? i : 0;
@@ -146,30 +149,27 @@ final class MachineProbe {
             case "IDLE" -> MachineState.IDLE;
             default -> MachineState.UNKNOWN;
         };
-        if (st == MachineState.IDLE) return Reading.of(st, 0, 0, null);
+        if (st == MachineState.IDLE) return gregTechState(st);
         // Which recipe is it running? (what Jade shows as "Recipe Outputs")
         Object recipe = Reflect.invoke(logic, "getLastRecipe");
+        Object origin = Reflect.invoke(logic, "getLastOriginRecipe");
+        if (origin instanceof RecipeHolder<?> holder) origin = holder.value();
         ResourceLocation rid = null;
         if (recipe instanceof RecipeHolder<?> holder) {
             rid = holder.id();
             recipe = holder.value();
         } else {
-            Object origin = Reflect.invoke(logic, "getLastOriginRecipe");
             Object id = Reflect.field(origin != null ? origin : recipe, "id");
             if (id == null) id = Reflect.invoke(recipe, "getId");
             if (id instanceof ResourceLocation location) rid = location;
         }
         Set<Item> making = recipeOutputItems(recipe);
-        if (st == MachineState.WORKING && making.isEmpty()) {
-            // Without this we can't tell which step a shared machine is working on - log once per machine type.
-            if (UNREADABLE.add(machine.getClass().getName())) {
-                dev.ae2lattice.Lattice.LOG.info("Lattice: can't read the current recipe of {} (recipe={}) - "
-                        + "steps sharing this machine may both show as working", machine.getClass().getSimpleName(),
-                        recipe == null ? "null" : recipe.getClass().getSimpleName());
-            }
-        }
         return new Reading(st, progress, max, st == MachineState.WAITING ? reason : null, making, null,
-                recipeGroups(recipe), rid);
+                recipeGroups(recipe), rid, GregTechRecipe.read(origin, recipe));
+    }
+
+    private static Reading gregTechState(MachineState state) {
+        return new Reading(state, 0, 0, null, Set.of(), null, List.of(), null, GregTechRecipe.read(null, null));
     }
 
     /**

@@ -66,6 +66,15 @@ final class GregTech {
         return value instanceof Set<?> positions && positions.contains(pos);
     }
 
+    static boolean hasUnloadedController(Level level, Object part) {
+        var value = Reflect.declaredField(part, PART_CLASS, "controllerPositions", Set.class);
+        if (!(value instanceof Set<?> positions)) return true;
+        for (var entry : positions) {
+            if (!(entry instanceof BlockPos pos) || !level.isLoaded(pos)) return true;
+        }
+        return false;
+    }
+
     // In GT 7.0.2 both public association getters may rebuild their caches through unchecked world lookups.
     static List<BlockPos> controllers(Level level, BlockPos endpoint, Object part) {
         var value = Reflect.declaredField(part, PART_CLASS, "controllerPositions", Set.class);

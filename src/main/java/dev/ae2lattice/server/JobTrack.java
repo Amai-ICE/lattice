@@ -41,10 +41,10 @@ public final class JobTrack {
         return pt;
     }
 
-    void onPush(IPatternDetails d, ICraftingProvider provider) {
+    void onPush(IPatternDetails d, ICraftingProvider provider, Map<AEKey, Long> inputs) {
         long now = ServerHooks.tick();
         var pt = track(d);
-        pt.pushed(now, MachineResolver.resolve(provider));
+        pt.pushed(now, MachineResolver.resolve(provider), inputs);
         addEvent(new Event(pt.id, true, null, 1), now);
     }
 

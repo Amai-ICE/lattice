@@ -153,7 +153,8 @@ final class InventoryReader {
         if (items.isEmpty() || fluids.isEmpty()) {
             for (var endpoint : endpoints) {
                 var pos = endpoint.endpoint().pos();
-                if (!level.isLoaded(pos) || !endpoint.endpoint().dim().equals(level.dimension())) continue;
+                if (pos.equals(controllerPos) || !level.isLoaded(pos)
+                        || !endpoint.endpoint().dim().equals(level.dimension())) continue;
                 if (items.isEmpty()) {
                     var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, endpoint.face());
                     if (handler != null) fallback.items(handler);

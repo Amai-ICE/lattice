@@ -22,7 +22,7 @@ import dev.ae2lattice.net.SnapshotData.PatternState;
 public final class TreeModel {
     public static final int NODE_W = 120, NODE_H = 30, CHIP_H = 12, COL_W = 185, ROW_H = 56;
 
-    public enum Status { DONE, AVAILABLE, SCHEDULED, QUEUED, CRAFTING, STALLED }
+    public enum Status { DONE, AVAILABLE, SCHEDULED, QUEUED, AWAITING_OUTPUT, CRAFTING, STALLED }
 
     public static final class Node {
         public final AEKey key;
@@ -268,7 +268,11 @@ public final class TreeModel {
         }
         var s = states.get(n.patternId);
         if (hasProblem(s)) return Status.STALLED;
-        if (s != null && s.inMachines() > 0 && isQueued(s)) return Status.QUEUED;
+        if (s != null && s.inMachines() > 0) {
+            if (isQueued(s)) return Status.QUEUED;
+            if ((s.unresolved() || !s.machines().isEmpty()) && s.machines().stream().noneMatch(machine ->
+                    machine.workingOnThisStep(s.inMachines()))) return Status.AWAITING_OUTPUT;
+        }
         if ((s != null && s.inMachines() > 0) || (ks != null && ks.active() > 0)) return Status.CRAFTING;
         if (s != null && s.remainingRuns() > 0) return Status.SCHEDULED;
         if (ks != null && ks.stored() > 0) return Status.AVAILABLE;
@@ -314,10 +318,10 @@ public final class TreeModel {
      * different step's recipe - so this step is waiting its turn, not being processed.
      */
     public boolean isQueued(PatternState s) {
+        if (s.unresolved()) return false;
         boolean anyKnown = false;
         for (var m : s.machines()) {
-            if (m.target() == SnapshotData.Target.THIS_STEP) return false;
-            if (m.target() == SnapshotData.Target.UNKNOWN) return false;
+            if (m.target() != SnapshotData.Target.OTHER && m.target() != SnapshotData.Target.MISMATCH) return false;
             anyKnown = true; // OTHER
         }
         return anyKnown;

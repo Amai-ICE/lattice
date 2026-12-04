@@ -83,6 +83,7 @@ final class SnapshotBuilder {
         }
 
         var server = cpu.getLevel() != null ? cpu.getLevel().getServer() : null;
+        var attribution = new MachineAttribution(server);
         Set<AEKey> keys = new LinkedHashSet<>();
         var discoveries = new java.util.IdentityHashMap<appeng.api.networking.crafting.ICraftingProvider,
                 List<MachineResolver.Target>>();
@@ -94,32 +95,36 @@ final class SnapshotBuilder {
             var primary = pt.details.getPrimaryOutput();
             long inMachines = primary == null ? 0 : logic.getWaitingFor(primary.what());
             if (inMachines <= 0) {
-                pt.inflight.clear(); // nothing can be in flight; drop stale attribution data
+                if (pt.details.getOutputs().stream().noneMatch(output ->
+                        output != null && logic.getWaitingFor(output.what()) > 0)) pt.inflight.clear();
                 pt.lastOutputTick = now; // the "no output since" clock only runs while something is out
             }
 
-            scanProviders(cpu, pt, discoveries);
+            boolean unresolved = scanProviders(cpu, pt, discoveries);
+            attribution.addHistoricalMachines(pt);
 
             // Which CPU does AE2 hand this item's outputs to next? (its own order: first CPU still waiting for it)
             var servedBy = primary == null || inMachines <= 0 ? null : firstWaitingCpu(cpu, primary.what());
             boolean otherCpuFirst = servedBy != null && servedBy != cpu;
 
             // Ask each machine about itself. Nothing here is estimated.
-            var machines = new ArrayList<MachineInfo>(pt.machines.size());
+            var machines = new ArrayList<MachineInfo>(Math.min(8, pt.machines.size()));
             for (var m : pt.machines.values()) {
-                var r = MachineProbe.probe(server, m.dim, m.pos);
+                if (machines.size() >= 8) break;
+                var location = new MachineResolver.Location(m.dim, m.pos);
+                var r = attribution.reading(location);
+                boolean gregTech = r.gregTechRecipe() != null || m.targets.stream().anyMatch(MachineResolver.Target::multiblock);
                 var state = r.state();
                 var prov = m.provider.get();
                 // The pattern provider holding items it couldn't insert is a fact about the provider, not a guess.
-                if ((state == MachineState.IDLE || state == MachineState.UNKNOWN) && prov != null && prov.isBusy()) {
+                if (!gregTech && (state == MachineState.IDLE || state == MachineState.UNKNOWN) && prov != null && prov.isBusy()) {
                     state = MachineState.INPUT_FULL;
                 }
-                var target = targetOf(pt, r);
-                // The machine may be running exactly this recipe - but if AE2 gives the result to another CPU
-                // first, it's not working for *this* CPU.
-                if (otherCpuFirst && target != SnapshotData.Target.OTHER) target = SnapshotData.Target.OTHER;
+                var target = gregTech ? attribution.target(pt, location) : targetOf(pt, r);
+                // Keep the legacy non-GregTech attribution fallback. GregTech uses observed delivery evidence.
+                if (!gregTech && otherCpuFirst && target != SnapshotData.Target.OTHER) target = SnapshotData.Target.OTHER;
                 var busyWith = ItemStack.EMPTY;
-                if (target == SnapshotData.Target.OTHER) {
+                if (target == SnapshotData.Target.OTHER || target == SnapshotData.Target.MISMATCH) {
                     if (!r.making().isEmpty()) busyWith = new ItemStack(r.making().iterator().next());
                     else if (r.consuming() != null) busyWith = new ItemStack(r.consuming());
                 }
@@ -128,14 +133,17 @@ final class SnapshotBuilder {
                         ? InventoryReader.read(server, m.dim, m.pos, m.targets) : List.<SnapshotData.InvGroup>of();
                 machines.add(new MachineInfo(m.pos, m.dim.location(), m.icon, m.name, state,
                         r.progress(), r.maxProgress(), r.reason(), target, busyWith, inv,
-                        (inMachines > 0 || remainingRuns > 0) ? r.recipe() : List.<SnapshotData.InvGroup>of(),
+                        (gregTech || inMachines > 0 || remainingRuns > 0) ? r.recipe() : List.<SnapshotData.InvGroup>of(),
                         r.recipeId()));
             }
 
             long since = inMachines > 0 ? now - pt.lastOutputTick : 0;
             d.states.add(new PatternState(pt.id, remainingRuns, inMachines,
                     (int) Math.min(Integer.MAX_VALUE, since), machines,
-                    otherCpuFirst ? cpuName(servedBy) : null));
+                    otherCpuFirst && !unresolved && machines.stream().allMatch(machine -> switch (machine.target()) {
+                        case UNKNOWN, THIS_STEP, OTHER -> true;
+                        default -> false;
+                    }) ? cpuName(servedBy) : null, unresolved));
 
             for (var o : pt.details.getOutputs()) if (o != null) keys.add(o.what());
             for (var in : pt.details.getInputs()) {
@@ -242,16 +250,21 @@ final class SnapshotBuilder {
     }
 
     /** Before a pattern has ever been pushed we can still show where it *would* go. */
-    private static void scanProviders(CraftingCPUCluster cpu, PatternTrack pt,
+    private static boolean scanProviders(CraftingCPUCluster cpu, PatternTrack pt,
             java.util.Map<appeng.api.networking.crafting.ICraftingProvider, List<MachineResolver.Target>> discoveries) {
         pt.machines.clear();
         var grid = cpu.getGrid();
-        if (grid == null || !(grid.getCraftingService() instanceof CraftingService cs)) return;
+        if (grid == null || !(grid.getCraftingService() instanceof CraftingService cs)) return false;
+        boolean unresolved = false;
         int n = 0;
         for (var provider : cs.getProviders(pt.details)) {
-            for (var t : discoveries.computeIfAbsent(provider, MachineResolver::resolve)) pt.addMachine(t, provider);
+            for (var t : discoveries.computeIfAbsent(provider, MachineResolver::discover)) {
+                if (t.machine() == null) unresolved = true;
+                else pt.addMachine(t, provider);
+            }
             if (++n >= 4) break;
         }
+        return unresolved;
     }
 
     private SnapshotBuilder() {}

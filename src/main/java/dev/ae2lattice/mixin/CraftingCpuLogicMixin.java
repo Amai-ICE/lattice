@@ -34,10 +34,23 @@ public abstract class CraftingCpuLogicMixin {
     @Redirect(method = "executeCrafting", at = @At(value = "INVOKE",
             target = "Lappeng/api/networking/crafting/ICraftingProvider;pushPattern(Lappeng/api/crafting/IPatternDetails;[Lappeng/api/stacks/KeyCounter;)Z"))
     private boolean ae2lattice$observePush(ICraftingProvider provider, IPatternDetails details, KeyCounter[] inputs) {
+        java.util.Map<AEKey, Long> accepted = java.util.Map.of();
+        try {
+            var copy = new java.util.HashMap<AEKey, Long>();
+            for (var batch : inputs) {
+                if (batch == null) continue;
+                for (var entry : batch) {
+                    if (entry.getLongValue() > 0) copy.merge(entry.getKey(), entry.getLongValue(), Long::sum);
+                }
+            }
+            accepted = java.util.Map.copyOf(copy);
+        } catch (RuntimeException ignored) {
+            // AE2 still owns the push if observation is unavailable.
+        }
         boolean pushed = provider.pushPattern(details, inputs);
         if (pushed) {
             try {
-                LatticeTracker.onPush(cluster, details, provider);
+                LatticeTracker.onPush(cluster, details, provider, accepted);
             } catch (Throwable t) {
                 Lattice.LOG.debug("Lattice: failed to record push", t);
             }

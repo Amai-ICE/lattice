@@ -609,7 +609,7 @@ public final class TreeOverlay {
         int bg = switch (st) {
             case CRAFTING -> C_CRAFT;
             case QUEUED -> C_QUEUED;
-            case SCHEDULED -> C_SCHED;
+            case SCHEDULED, AWAITING_OUTPUT -> C_SCHED;
             case STALLED -> C_STALL;
             case AVAILABLE -> C_AVAIL;
             case DONE -> C_DONE;
@@ -641,6 +641,7 @@ public final class TreeOverlay {
         var problem = model.hasProblem(s) ? s.problem() : null;
         if (problem != null) lines.add("§4" + problemText(problem).getString());
         else if (inMachines > 0 && st == Status.QUEUED) lines.add("§6" + label("node.queued", fmt(n.key, inMachines)));
+        else if (st == Status.AWAITING_OUTPUT) lines.add("§6" + label("node.awaiting_output", fmt(n.key, inMachines)));
         else if (inMachines > 0) lines.add("§2" + label("node.active", fmt(n.key, inMachines)));
         // Measured fact for machines we can't read: how long since anything came back.
         if (problem == null && s != null && s.inMachines() > 0 && s.progressing() == null
@@ -693,9 +694,11 @@ public final class TreeOverlay {
             pose.popPose();
 
             Component status = chipStatus(m);
-            if (!forThisStep && m.state() == MachineState.WORKING) {
+            if (m.target() == SnapshotData.Target.LIKELY && m.state() == MachineState.WORKING) {
+                status = text("machine.likely_short").withStyle(ChatFormatting.GREEN);
+            } else if (!forThisStep && m.state() == MachineState.WORKING) {
                 // our items may be sitting in it, but it's processing something else right now
-                status = s.inMachines() > 0
+                status = (m.target() == SnapshotData.Target.OTHER || m.target() == SnapshotData.Target.MISMATCH) && s.inMachines() > 0
                         ? text("machine.queued").withStyle(ChatFormatting.YELLOW)
                         : text("machine.busy").withStyle(ChatFormatting.GRAY);
             }
@@ -738,7 +741,8 @@ public final class TreeOverlay {
         var pose = g.pose();
         // ---- measure
         var groups = m.inventory();
-        boolean running = m.state() == MachineState.WORKING || m.state() == MachineState.WAITING;
+        boolean running = m.state() == MachineState.WORKING || m.state() == MachineState.WAITING
+                || m.state() == MachineState.SUSPENDED;
         // Prefer EMI's own recipe box for the recipe the machine is running; fall back to our compact row.
         var emiBox = running ? dev.ae2lattice.client.compat.EmiRecipeView.get(m.recipeId()) : null;
         var recipe = running && emiBox == null ? m.recipe() : List.<SnapshotData.InvGroup>of();
@@ -750,15 +754,24 @@ public final class TreeOverlay {
         int statusColor = 0xFFFF7070;
         var problem = m.state().problem ? m : null;
         if (problem != null) statusLine = label("machine.warning", problemText(problem));
-        else if (req.step().servedBy() != null) {
+        else if (req.step().servedBy() != null && m.target() == SnapshotData.Target.OTHER) {
             statusLine = label("machine.other_cpu", req.step().servedBy());
             statusColor = 0xFFFFE66D;
-        } else if (m.target() == SnapshotData.Target.OTHER && m.state() == MachineState.WORKING) {
+        } else if (m.target() == SnapshotData.Target.LIKELY && m.state() == MachineState.WORKING) {
+            statusLine = text("machine.likely").getString();
+            statusColor = 0xFFE0E0E0;
+        } else if (m.target() == SnapshotData.Target.AMBIGUOUS) {
+            statusLine = text("machine.ambiguous").getString();
+            statusColor = 0xFFE0E0E0;
+        } else if ((m.target() == SnapshotData.Target.OTHER || m.target() == SnapshotData.Target.MISMATCH)
+                && m.state() == MachineState.WORKING) {
             var recipeName = m.busyWith().isEmpty() ? text("machine.another_recipe") : m.busyWith().getHoverName();
             statusLine = label("machine.making", recipeName);
             statusColor = 0xFFFFE66D;
         }
-        boolean bar = req.forThisStep() && m.state() == MachineState.WORKING && m.hasProgress();
+        boolean gregTechUncertain = m.target() == SnapshotData.Target.AMBIGUOUS
+                || m.target() == SnapshotData.Target.UNATTRIBUTED || m.target() == SnapshotData.Target.MISMATCH;
+        boolean bar = (req.forThisStep() || gregTechUncertain) && running && m.hasProgress();
         int w = Math.max(headW, Math.max(rowW, statusLine != null ? font.width(statusLine) : 0)) + 12;
         int h = 6 + 10 + (emiBox != null ? emiH + 4 : 0) + (recipe.isEmpty() ? 0 : SLOT + 4) + (groups.isEmpty() ? 0 : 7 + SLOT + 2)
                 + (bar ? 6 : 0) + (statusLine != null ? 11 : 0) + 4;
@@ -928,7 +941,8 @@ public final class TreeOverlay {
             var m = ms.get(i);
             out.add(m.name().copy().withStyle(i == 0 ? ChatFormatting.WHITE : ChatFormatting.GRAY));
             out.add(Component.literal("  ").append(chipStatus(m)));
-            if (m.target() == SnapshotData.Target.OTHER && m.state() == MachineState.WORKING) {
+            if ((m.target() == SnapshotData.Target.OTHER || m.target() == SnapshotData.Target.MISMATCH)
+                && m.state() == MachineState.WORKING) {
                 var what = m.busyWith().isEmpty() ? text("machine.other_recipe") : m.busyWith().getHoverName();
                 out.add(text("machine.tooltip.making", what).withStyle(ChatFormatting.YELLOW));
             }

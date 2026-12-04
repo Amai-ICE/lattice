@@ -36,10 +36,12 @@ public final class PatternTrack {
         final Map<AEKey, Long> remaining = new HashMap<>();
 
         final java.util.List<MachineResolver.Target> targets;
+        final Map<AEKey, Long> inputs;
 
-        InFlight(long tick, java.util.List<MachineResolver.Target> targets) {
+        InFlight(long tick, java.util.List<MachineResolver.Target> targets, Map<AEKey, Long> inputs) {
             this.tick = tick;
             this.targets = targets;
+            this.inputs = inputs;
         }
 
         boolean done() {
@@ -76,10 +78,10 @@ public final class PatternTrack {
         return false;
     }
 
-    void pushed(long now, java.util.List<MachineResolver.Target> targets) {
-        var f = new InFlight(now, targets);
+    void pushed(long now, java.util.List<MachineResolver.Target> targets, Map<AEKey, Long> inputs) {
+        var f = new InFlight(now, targets, inputs);
         for (var target : targets) {
-            if (history.size() < 12) history.putIfAbsent(target.machine(), target);
+            if (target.machine() != null && history.size() < 12) history.putIfAbsent(target.machine(), target);
         }
         for (GenericStack o : details.getOutputs()) {
             if (o != null) f.remaining.merge(o.what(), o.amount(), Long::sum);
@@ -93,13 +95,13 @@ public final class PatternTrack {
     }
 
     void addMachine(MachineResolver.Target t, ICraftingProvider provider) {
+        if (t.machine() == null) return;
         String k = t.machine().dim().location() + "@" + t.machine().pos().asLong();
         var slot = machines.get(k);
         if (slot == null) {
-            if (machines.size() >= 8) return;
             slot = new MachineSlot(t.machine().pos(), t.machine().dim(), t.icon(), t.name(), provider);
             machines.put(k, slot);
-        } else {
+        } else if (provider != null) {
             slot.provider = new WeakReference<>(provider);
         }
         if (!slot.targets.contains(t)) slot.targets.add(t);

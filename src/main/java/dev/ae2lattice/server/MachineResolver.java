@@ -25,29 +25,42 @@ public final class MachineResolver {
 
     public record Location(ResourceKey<Level> dim, BlockPos pos) {}
 
-    public record Target(Location endpoint, Direction face, Location machine, ItemStack icon, Component name,
+    public record Target(Location endpoint, @Nullable Direction face, @Nullable Location machine, ItemStack icon, Component name,
             boolean multiblock, java.lang.ref.WeakReference<BlockEntity> endpointEntity,
             java.lang.ref.WeakReference<BlockEntity> machineEntity) {
         boolean sameAssociation(Target current) {
-            return endpoint.equals(current.endpoint) && machine.equals(current.machine)
+            return machine != null && endpoint.equals(current.endpoint) && face == current.face
+                    && machine.equals(current.machine)
                     && endpointEntity.get() != null && endpointEntity.get() == current.endpointEntity.get()
                     && machineEntity.get() != null && machineEntity.get() == current.machineEntity.get();
         }
     }
 
     public static List<Target> resolve(ICraftingProvider provider) {
+        return resolve(provider, false);
+    }
+
+    static List<Target> discover(ICraftingProvider provider) {
+        return resolve(provider, true);
+    }
+
+    private static List<Target> resolve(ICraftingProvider provider, boolean includeDirectControllers) {
         var out = new ArrayList<Target>(2);
         try {
             if (provider instanceof PatternProviderLogic ppl) {
                 var host = ((PatternProviderLogicAccessor) (Object) ppl).ae2lattice$getHost();
                 BlockEntity be = host.getBlockEntity();
-                if (be == null || be.getLevel() == null) return out;
+                if (be == null || be.isRemoved() || be.getLevel() == null) return out;
                 Level level = be.getLevel();
                 BlockPos pos = be.getBlockPos();
                 boolean foundEndpoint = false;
                 for (Direction dir : host.getTargets()) {
                     BlockPos adj = pos.relative(dir);
-                    if (!level.isLoaded(adj)) continue;
+                    if (!level.isLoaded(adj)) {
+                        foundEndpoint = true;
+                        out.add(unresolved(level, adj, dir.getOpposite(), null));
+                        continue;
+                    }
                     BlockEntity abe = level.getBlockEntity(adj);
                     if (abe == null) continue;
                     var side = dir.getOpposite();
@@ -60,7 +73,9 @@ public final class MachineResolver {
                     }
                     boolean accepts = level.getCapability(Capabilities.ItemHandler.BLOCK, adj, side) != null
                             || level.getCapability(Capabilities.FluidHandler.BLOCK, adj, side) != null;
-                    if (!accepts) continue;
+                    if (!accepts && !(includeDirectControllers && GregTech.isController(GregTech.machine(abe)))) {
+                        continue;
+                    }
                     foundEndpoint = true;
                     out.addAll(resolveEndpoint(level, adj, side, null));
                 }
@@ -106,19 +121,18 @@ public final class MachineResolver {
                 var busBe = bus.getBlockEntity();
                 if (busBe == null || bus.getSide() == null) continue;
                 BlockPos tpos = busBe.getBlockPos().relative(bus.getSide());
-                if (!level.isLoaded(tpos)) continue;
                 var face = bus.getSide().getOpposite();
                 if (visited.add(java.util.Map.entry(tpos.immutable(), face))) {
                     res.addAll(resolveEndpoint(level, tpos, face, ifaceName));
                 }
             }
         }
-        return res;
+        return res.isEmpty() ? null : res;
     }
 
-    private static List<Target> resolveEndpoint(Level level, BlockPos endpoint, @Nullable Direction face,
+    static List<Target> resolveEndpoint(Level level, BlockPos endpoint, @Nullable Direction face,
             @Nullable Component interfaceName) {
-        if (!level.isLoaded(endpoint)) return List.of();
+        if (!level.isLoaded(endpoint)) return List.of(unresolved(level, endpoint, face, null));
         var be = level.getBlockEntity(endpoint);
         var machine = GregTech.machine(be);
         if (GregTech.isPart(machine)) {
@@ -126,10 +140,20 @@ public final class MachineResolver {
             for (var pos : GregTech.controllers(level, endpoint, machine)) {
                 targets.add(describe(level, endpoint, face, pos, null, true));
             }
+            if (targets.isEmpty() || GregTech.hasUnloadedController(level, machine)) {
+                targets.add(unresolved(level, endpoint, face, be));
+            }
             return targets;
         }
         boolean controller = GregTech.isController(machine);
         return List.of(describe(level, endpoint, face, endpoint, controller ? null : interfaceName, controller));
+    }
+
+    private static Target unresolved(Level level, BlockPos endpoint, @Nullable Direction face,
+            @Nullable BlockEntity entity) {
+        return new Target(new Location(level.dimension(), endpoint.immutable()), face, null, ItemStack.EMPTY,
+                Component.empty(), true, new java.lang.ref.WeakReference<>(entity),
+                new java.lang.ref.WeakReference<>(null));
     }
 
     private static Target describe(Level level, BlockPos endpoint, @Nullable Direction face, BlockPos pos,

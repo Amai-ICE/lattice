@@ -54,6 +54,13 @@ public final class SnapshotData {
         /** we can't read this kind of machine */
         UNKNOWN(false);
 
+        public boolean canAccountForExecution() {
+            return switch (this) {
+                case WORKING, WAITING, SUSPENDED, UNKNOWN, UNLOADED -> true;
+                default -> false;
+            };
+        }
+
         public final boolean problem;
 
         MachineState(boolean problem) {
@@ -104,7 +111,17 @@ public final class SnapshotData {
     }
 
     /** Is the machine's current work for this step? Decided from the machine's own current recipe/input. */
-    public enum Target { UNKNOWN, THIS_STEP, OTHER }
+    public enum Target {
+        UNKNOWN, THIS_STEP, OTHER, LIKELY, AMBIGUOUS, UNATTRIBUTED, MISMATCH;
+
+        boolean workingOnThisStep(long stepInMachines) {
+            return switch (this) {
+                case THIS_STEP, LIKELY -> true;
+                case OTHER, AMBIGUOUS, UNATTRIBUTED, MISMATCH -> false;
+                case UNKNOWN -> stepInMachines > 0;
+            };
+        }
+    }
 
     /**
      * @param target  whether what the machine is doing right now belongs to this step
@@ -163,11 +180,7 @@ public final class SnapshotData {
 
         /** True if this machine's current work is this step's (known), or unknown but plausible. */
         public boolean workingOnThisStep(long stepInMachines) {
-            return switch (target) {
-                case THIS_STEP -> true;
-                case OTHER -> false;
-                case UNKNOWN -> stepInMachines > 0;
-            };
+            return target.workingOnThisStep(stepInMachines);
         }
     }
 
@@ -181,7 +194,11 @@ public final class SnapshotData {
      *                 so this CPU's step is waiting behind it
      */
     public record PatternState(int id, long remainingRuns, long inMachines, int sinceOutputTicks,
-            List<MachineInfo> machines, @Nullable Component servedBy) {
+            List<MachineInfo> machines, @Nullable Component servedBy, boolean unresolved) {
+        public PatternState(int patternId, long remainingRuns, long inMachines, int sinceOutputTicks,
+                List<MachineInfo> machines, @Nullable Component servedBy) {
+            this(patternId, remainingRuns, inMachines, sinceOutputTicks, machines, servedBy, false);
+        }
         void write(RegistryFriendlyByteBuf b) {
             b.writeVarInt(id);
             b.writeVarLong(remainingRuns);
@@ -191,6 +208,7 @@ public final class SnapshotData {
             for (var m : machines) m.write(b);
             b.writeBoolean(servedBy != null);
             if (servedBy != null) ComponentSerialization.STREAM_CODEC.encode(b, servedBy);
+            b.writeBoolean(unresolved);
         }
 
         static PatternState read(RegistryFriendlyByteBuf b) {
@@ -202,13 +220,16 @@ public final class SnapshotData {
             var ms = new ArrayList<MachineInfo>(n);
             for (int i = 0; i < n; i++) ms.add(MachineInfo.read(b));
             Component served = b.readBoolean() ? ComponentSerialization.STREAM_CODEC.decode(b) : null;
-            return new PatternState(id, rr, inf, since, ms, served);
+            return new PatternState(id, rr, inf, since, ms, served, b.readBoolean());
         }
 
         /** First machine reporting a problem, if any. */
         @Nullable
         public MachineInfo problem() {
-            for (var m : machines) if (m.state().problem) return m;
+            for (var m : machines) {
+                if (m.state().problem && (m.target() == Target.LIKELY
+                        || m.target() == Target.THIS_STEP || m.target() == Target.UNKNOWN || m.target() == Target.OTHER)) return m;
+            }
             return null;
         }
 

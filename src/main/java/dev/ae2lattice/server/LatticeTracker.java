@@ -31,9 +31,17 @@ public final class LatticeTracker {
         return jt;
     }
 
-    public static void onPush(CraftingCPUCluster cpu, IPatternDetails details, ICraftingProvider provider) {
+    static void forEachActive(java.util.function.BiConsumer<CraftingCPUCluster, JobTrack> visitor) {
+        TRACKS.forEach((cpu, track) -> {
+            var job = ((CraftingCpuLogicAccessor) (Object) cpu.craftingLogic).ae2lattice$getJob();
+            if (job != null && track.job.get() == job) visitor.accept(cpu, track);
+        });
+    }
+
+    public static void onPush(CraftingCPUCluster cpu, IPatternDetails details, ICraftingProvider provider,
+            Map<AEKey, Long> inputs) {
         var jt = get(cpu);
-        if (jt != null) jt.onPush(details, provider);
+        if (jt != null) jt.onPush(details, provider, inputs);
     }
 
     public static void onReturn(CraftingCPUCluster cpu, AEKey what, long amount) {
