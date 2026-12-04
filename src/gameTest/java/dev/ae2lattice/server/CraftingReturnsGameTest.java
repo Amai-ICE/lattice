@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.google.common.collect.ImmutableSet;
+import org.jetbrains.annotations.Nullable;
 
 import appeng.api.config.Actionable;
 import appeng.api.crafting.PatternDetailsHelper;
@@ -56,7 +57,17 @@ public class CraftingReturnsGameTest {
         exercise(test, true, 4);
     }
 
-    private static void exercise(GameTestHelper test, boolean separateProviders, int firstCapacity) {
+    @GameTest(template = "crafting_returns")
+    public static void sharedProviderTerminalRequests(GameTestHelper test) {
+        exercise(test, false, null);
+    }
+
+    @GameTest(template = "crafting_returns")
+    public static void separateProviderTerminalRequests(GameTestHelper test) {
+        exercise(test, true, null);
+    }
+
+    private static void exercise(GameTestHelper test, boolean separateProviders, @Nullable Integer firstCapacity) {
         var center = new BlockPos(3, 1, 3);
         var north = center.north();
         var south = center.south();
@@ -100,8 +111,8 @@ public class CraftingReturnsGameTest {
             ingredients.add(raw, 1);
             var plan = new CraftingPlan(output, 1, false, false, ingredients,
                     new KeyCounter(), new KeyCounter(), Map.of(pattern, 1L));
-            var firstRequester = new Requester(northBlock.getActionableNode(), firstCapacity);
-            var secondRequester = new Requester(northBlock.getActionableNode(), 10);
+            var firstRequester = firstCapacity == null ? null : new Requester(northBlock.getActionableNode(), firstCapacity);
+            var secondRequester = firstCapacity == null ? null : new Requester(northBlock.getActionableNode(), 10);
             submit(test, firstCpu, service, plan, firstRequester);
             if (separateProviders) {
                 firstProvider.getPatternInv().setItemDirect(0, ItemStack.EMPTY);
@@ -116,6 +127,25 @@ public class CraftingReturnsGameTest {
             test.assertTrue(firstJob != secondJob && firstStep != secondStep
                     && firstJob.outputs.outstanding(firstStep, iron) == 10
                     && secondJob.outputs.outstanding(secondStep, iron) == 10, "one observed push per job");
+
+            if (firstCapacity == null) {
+                // The crafting terminal submits without an ICraftingRequester. Observe the first physical batch alone.
+                giveBack(test, firstCpu, secondProvider, iron, 10);
+                var firstFinished = LatticeTracker.lastFinished(firstCpu);
+                var secondFinished = LatticeTracker.lastFinished(secondCpu);
+                test.assertTrue(!firstCpu.isBusy() && !secondCpu.isBusy()
+                        && firstFinished != null && firstFinished.success() && firstFinished.remaining() == 0
+                        && secondFinished != null && secondFinished.success() && secondFinished.remaining() == 0,
+                        "AE2 reports both terminal requests complete after the first batch");
+                test.assertTrue(stock.getAmount(0) == 10 && iron.equals(stock.getKey(0)),
+                        "network storage received only the ten returned ingots");
+                test.assertTrue(firstJob.outputs.received(iron) == 0 && secondJob.outputs.received(iron) == 0
+                        && returnedEvents(firstJob, firstStep, iron) == 0
+                        && returnedEvents(secondJob, secondStep, iron) == 0,
+                        "neither CPU reported direct acceptance and Lattice recorded no receipt");
+                test.succeed();
+                return;
+            }
 
             service.insertIntoCpus(iron, 6, Actionable.SIMULATE);
             test.assertTrue(firstJob.outputs.received(iron) == 0 && secondJob.outputs.received(iron) == 0
@@ -164,7 +194,7 @@ public class CraftingReturnsGameTest {
     }
 
     private static void submit(GameTestHelper test, CraftingCPUCluster cpu, CraftingService service,
-            CraftingPlan plan, Requester requester) {
+            CraftingPlan plan, @Nullable Requester requester) {
         var grid = cpu.getGrid();
         var result = cpu.craftingLogic.trySubmitJob(grid, plan, IActionSource.empty(), requester);
         test.assertTrue(result.successful(), "submit crafting job: " + result.errorCode());
