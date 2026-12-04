@@ -67,7 +67,8 @@ final class InventoryReader {
         }
     }
 
-    static List<InvGroup> read(@Nullable MinecraftServer server, ResourceKey<Level> dim, BlockPos pos) {
+    static List<InvGroup> read(@Nullable MinecraftServer server, ResourceKey<Level> dim, BlockPos pos,
+            List<MachineResolver.Target> endpoints) {
         if (server == null) return List.of();
         var level = server.getLevel(dim);
         if (level == null || !level.isLoaded(pos)) return List.of();
@@ -83,7 +84,7 @@ final class InventoryReader {
                 out.item(f.getItem(2));
                 return List.of(in.build(), fuel.build(), out.build());
             }
-            var gt = gregtech(be);
+            var gt = gregtech(be, endpoints);
             if (gt != null) return gt;
             return generic(be);
         } catch (Throwable t) {
@@ -93,30 +94,102 @@ final class InventoryReader {
 
     /** GregTech: machine traits are tagged IN/OUT; for multiblocks, also look at the parts (buses/hatches). */
     @Nullable
-    private static List<InvGroup> gregtech(BlockEntity be) {
-        Object machine = Reflect.invoke(be, "getMetaMachine");
+    private static List<InvGroup> gregtech(BlockEntity be, List<MachineResolver.Target> endpoints) {
+        Object machine = GregTech.machine(be);
         if (machine == null) return null;
+        if (GregTech.isController(machine)) {
+            return GregTech.formed(machine) ? multiblock(be.getLevel(), be.getBlockPos(), machine, endpoints) : List.of();
+        }
         Map<String, Builder> groups = new LinkedHashMap<>();
         groups.put("in", new Builder("in"));
         groups.put("out", new Builder("out"));
         collectTraits(machine, groups);
-        if (Reflect.invoke(machine, "getParts") instanceof Collection<?> parts) {
-            for (Object part : parts) collectTraits(part, groups);
-        }
         var out = new ArrayList<InvGroup>();
         for (var b : groups.values()) if (!b.isEmpty()) out.add(b.build());
         return out;
     }
 
+    private static List<InvGroup> multiblock(Level level, BlockPos controllerPos, Object controller, List<MachineResolver.Target> endpoints) {
+        var groups = new LinkedHashMap<String, Builder>();
+        var items = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<IItemHandler, Boolean>());
+        var fluids = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<IFluidHandler, Boolean>());
+        boolean partial = false;
+        for (var pos : new java.util.LinkedHashSet<>(GregTech.parts(controller))) {
+            if (!level.isLoaded(pos)) {
+                partial = true;
+                continue;
+            }
+            var part = GregTech.machine(level.getBlockEntity(pos));
+            if (!GregTech.isPart(part) || !GregTech.hasControllerPosition(part, controllerPos)) {
+                partial = true;
+                continue;
+            }
+            if (!(Reflect.invoke(part, "getTraits") instanceof Collection<?> traits)) {
+                partial = true;
+                continue;
+            }
+            for (var trait : traits) {
+                String kind = direction(trait);
+                if (kind == null) continue;
+                var group = groups.computeIfAbsent(kind, Builder::new);
+                if (trait instanceof IItemHandler) {
+                    if (Reflect.field(trait, "storage") instanceof IItemHandler storage) {
+                        if (items.add(storage)) group.items(storage);
+                    } else {
+                        partial = true;
+                    }
+                }
+                if (trait instanceof IFluidHandler) {
+                    if (Reflect.invoke(trait, "getStorages") instanceof IFluidHandler[] tanks) {
+                        for (var tank : tanks) if (tank != null && fluids.add(tank)) group.fluids(tank);
+                    } else {
+                        partial = true;
+                    }
+                }
+            }
+        }
+        // Use one endpoint when backing storage was unavailable. Multiple capability wrappers can alias.
+        var fallback = new Builder("available_slots");
+        if (items.isEmpty() || fluids.isEmpty()) {
+            for (var endpoint : endpoints) {
+                var pos = endpoint.endpoint().pos();
+                if (!level.isLoaded(pos) || !endpoint.endpoint().dim().equals(level.dimension())) continue;
+                if (items.isEmpty()) {
+                    var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, endpoint.face());
+                    if (handler != null) fallback.items(handler);
+                }
+                if (fluids.isEmpty()) {
+                    var handler = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, endpoint.face());
+                    if (handler != null) fallback.fluids(handler);
+                }
+                if (!fallback.isEmpty()) break;
+            }
+        }
+        var result = new ArrayList<InvGroup>();
+        for (var group : groups.values()) {
+            if (group.isEmpty()) continue;
+            var entry = group.build();
+            result.add(partial ? new InvGroup("available_" + entry.kind(), entry.items(), entry.emptySlots(),
+                    entry.fluids(), entry.fluidCapacity()) : entry);
+        }
+        if (!fallback.isEmpty()) result.add(fallback.build());
+        return result;
+    }
+
+    @Nullable
+    private static String direction(Object trait) {
+        Object io = Reflect.invoke(trait, "getHandlerIO");
+        return io instanceof Enum<?> e ? switch (e.name()) {
+            case "IN", "BOTH" -> "in";
+            case "OUT" -> "out";
+            default -> null;
+        } : null;
+    }
+
     private static void collectTraits(Object machine, Map<String, Builder> groups) {
         if (!(Reflect.invoke(machine, "getTraits") instanceof Collection<?> traits)) return;
         for (Object trait : traits) {
-            Object io = Reflect.invoke(trait, "getHandlerIO");
-            String kind = io instanceof Enum<?> e ? switch (e.name()) {
-                case "IN", "BOTH" -> "in";
-                case "OUT" -> "out";
-                default -> null;
-            } : null;
+            String kind = direction(trait);
             if (kind == null) continue;
             var b = groups.get(kind);
             if (trait instanceof IItemHandler ih) b.items(ih);

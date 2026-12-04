@@ -125,7 +125,7 @@ final class SnapshotBuilder {
                 }
                 // Slot contents only for steps that still have work (keeps packets small on big jobs).
                 var inv = (inMachines > 0 || remainingRuns > 0)
-                        ? InventoryReader.read(server, m.dim, m.pos) : List.<SnapshotData.InvGroup>of();
+                        ? InventoryReader.read(server, m.dim, m.pos, m.targets) : List.<SnapshotData.InvGroup>of();
                 machines.add(new MachineInfo(m.pos, m.dim.location(), m.icon, m.name, state,
                         r.progress(), r.maxProgress(), r.reason(), target, busyWith, inv,
                         (inMachines > 0 || remainingRuns > 0) ? r.recipe() : List.<SnapshotData.InvGroup>of(),

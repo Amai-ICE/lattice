@@ -133,6 +133,11 @@ final class MachineProbe {
         Object failure = Reflect.invoke(logic, "getWaitingReason");
         if (failure == null) failure = Reflect.invoke(logic, "getBestFailureReason");
         Component reason = failure instanceof Component c ? c : null;
+        if (reason == null && status instanceof Enum<?> waiting && waiting.name().equals("WAITING")
+                && Reflect.invoke(logic, "getFancyTooltip") instanceof List<?> tooltip && tooltip.size() == 1
+                && tooltip.get(0) instanceof Component component) {
+            reason = component;
+        }
         String s = status instanceof Enum<?> e ? e.name() : "";
         MachineState st = switch (s) {
             case "WORKING" -> MachineState.WORKING;

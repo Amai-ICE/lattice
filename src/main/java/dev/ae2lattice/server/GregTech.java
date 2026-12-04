@@ -61,6 +61,11 @@ final class GregTech {
         return unsupported(controller, "partPositions");
     }
 
+    static boolean hasControllerPosition(Object part, BlockPos pos) {
+        var value = Reflect.declaredField(part, PART_CLASS, "controllerPositions", Set.class);
+        return value instanceof Set<?> positions && positions.contains(pos);
+    }
+
     // In GT 7.0.2 both public association getters may rebuild their caches through unchecked world lookups.
     static List<BlockPos> controllers(Level level, BlockPos endpoint, Object part) {
         var value = Reflect.declaredField(part, PART_CLASS, "controllerPositions", Set.class);
