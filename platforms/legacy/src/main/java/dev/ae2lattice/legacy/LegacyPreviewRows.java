@@ -42,7 +42,7 @@ final class LegacyPreviewRows {
                 LegacyDeliveryEndpoint location = machine == null ? delivery.endpoint : machine.machine;
                 if (!displayed.add(location)) continue;
                 result.rows.add(new Row(labels.format("gui.ae2lattice.machine.tooltip.position",
-                        location.x, location.y, location.z, location.dimension), 0xFFB8B8B8, 7));
+                        location.x, location.y, location.z, location.dimension), 0xFFFFD47B, 7, location));
                 if (machine != null) {
                     String state = machine.active ? "working" : machine.enabled ? "idle" : "suspended";
                     result.rows.add(new Row(labels.format("gui.ae2lattice.machine.state." + state),
@@ -67,11 +67,17 @@ final class LegacyPreviewRows {
         final String text;
         final int color;
         final int indent;
+        @Nullable final LegacyDeliveryEndpoint highlight;
 
         Row(String text, int color, int indent) {
+            this(text, color, indent, null);
+        }
+
+        Row(String text, int color, int indent, @Nullable LegacyDeliveryEndpoint highlight) {
             this.text = text;
             this.color = color;
             this.indent = indent;
+            this.highlight = highlight;
         }
     }
 }

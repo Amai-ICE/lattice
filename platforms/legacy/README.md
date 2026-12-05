@@ -46,7 +46,9 @@ through its single existing part attachment. Run the packaged Cleanroom
 fixture with GTCEu 2.8.10-beta and CodeChickenLib 3.2.3.358 using
 `-Dae2lattice.testLegacyGregTech=true` on a disposable server world. The
 Forge furnace fixture similarly uses `-Dae2lattice.testLegacyFurnace=true`.
-The tests place real tile entities and seed fixture state. Real multiblock
+Both production probes accept `-Dae2lattice.testLegacyDispatch=true` for a
+real AE2 dispatch to a placed hopper. These tests place real tile entities
+and seed fixture state. Real multiblock
 formation, recipe compatibility, and inventory inspection remain open.
 The crafting-menu preview uses the shared graph layout. Runtime and packaged
 validation still need to cover live job delivery and machine detail. The probes exercise the real CPU insertion and requester paths with unplaced

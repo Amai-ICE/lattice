@@ -1,6 +1,7 @@
 package dev.ae2lattice.legacy;
 
 import appeng.client.gui.implementations.GuiCraftingCPU;
+import dev.ae2lattice.server.LegacyDeliveryEndpoint;
 import dev.ae2lattice.server.LegacyJobSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -25,6 +26,7 @@ public final class CleanroomCraftingPreview {
     private static boolean subscribed;
     private static int firstRow;
     private static int visibleRows;
+    private static int rowsTop;
     private static long jobId;
 
     @SubscribeEvent
@@ -55,7 +57,10 @@ public final class CleanroomCraftingPreview {
 
     @SubscribeEvent
     public static void disconnected(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
-        Minecraft.getMinecraft().addScheduledTask(CleanroomCraftingPreview::reset);
+        Minecraft.getMinecraft().addScheduledTask(() -> {
+            CleanroomLegacyHighlight.clear();
+            reset();
+        });
     }
 
     static void accept(LegacyJobSnapshot next) {
@@ -97,6 +102,7 @@ public final class CleanroomCraftingPreview {
                 }
             }, 9, row, right - 5, row + (bottom - row) / 2);
         }
+        rowsTop = row;
         visibleRows = Math.max(0, (bottom - row + 1) / 12);
         firstRow = Math.min(firstRow, Math.max(0, preview.rows.size() - visibleRows));
         for (int index = firstRow; index < Math.min(preview.rows.size(), firstRow + visibleRows); index++) {
@@ -119,8 +125,17 @@ public final class CleanroomCraftingPreview {
                 firstRow = Math.max(0, Math.min(Math.max(0, preview.rows.size() - visibleRows),
                         firstRow - 3 * direction));
             }
+            if (Mouse.getEventButton() == 0 && Mouse.getEventButtonState()) highlightRow(y);
             event.setCanceled(true);
         }
+    }
+
+    private static void highlightRow(int y) {
+        if (preview == null || y < rowsTop || y >= rowsTop + visibleRows * 12) return;
+        int index = firstRow + (y - rowsTop) / 12;
+        if (index >= preview.rows.size()) return;
+        LegacyDeliveryEndpoint target = preview.rows.get(index).highlight;
+        if (target != null) CleanroomLegacyHighlight.show(target);
     }
 
     private static void reset() {

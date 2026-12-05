@@ -1,6 +1,10 @@
 package dev.ae2lattice.legacy;
 
 import appeng.crafting.CraftingLink;
+import appeng.api.networking.crafting.ICraftingPatternDetails;
+import appeng.container.ContainerNull;
+import appeng.helpers.DualityInterface;
+import java.util.EnumSet;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.tile.crafting.CraftingTileEntity;
 import appeng.util.item.AEItemStack;
@@ -10,6 +14,9 @@ import dev.ae2lattice.server.LegacyMachineReading;
 import net.minecraft.block.AbstractFurnaceBlock;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.inventory.CraftingInventory;
+import net.minecraft.tileentity.HopperTileEntity;
+import net.minecraft.util.Direction;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.tileentity.TileEntityType;
@@ -32,6 +39,9 @@ public final class CpuProbe {
     }
 
     private void checkReturns(FMLServerStartedEvent event) {
+        if (Boolean.getBoolean("ae2lattice.testLegacyDispatch")) {
+            verifyDispatch(event.getServer().overworld());
+        }
         if (Boolean.getBoolean("ae2lattice.testLegacyFurnace")) {
             verifyFurnace(event.getServer().overworld());
         }
@@ -76,6 +86,33 @@ public final class CpuProbe {
             throw new IllegalStateException("Removed furnace was reported");
         }
         System.out.println("Lattice legacy Forge furnace scenarios passed");
+    }
+
+    private static void verifyDispatch(ServerWorld world) {
+        BlockPos source = world.getSharedSpawnPos().above(26);
+        BlockPos target = source.east();
+        if (!(world.hasChunkAt(source) && world.hasChunkAt(target) && world.isEmptyBlock(source) && world.isEmptyBlock(target))) {
+            throw new IllegalStateException("Dispatch fixture requires two empty loaded positions");
+        }
+        try {
+            world.setBlockAndUpdate(source, Blocks.HOPPER.defaultBlockState());
+            world.setBlockAndUpdate(target, Blocks.HOPPER.defaultBlockState());
+            HopperTileEntity hopper = (HopperTileEntity) world.getBlockEntity(target);
+            DualityInterface medium = DispatchFixture.interfaceFacing(world.getBlockEntity(source), EnumSet.of(Direction.EAST));
+            ICraftingPatternDetails pattern = DispatchFixture.pattern();
+            CraftingInventory table = new CraftingInventory(new ContainerNull(), 3, 3);
+            table.setItem(0, new ItemStack(Blocks.IRON_ORE));
+            LegacyDeliveryEndpoint expected = new LegacyDeliveryEndpoint(world.dimension().location().toString(),
+                    target.getX(), target.getY(), target.getZ());
+            DispatchFixture.verify(medium, pattern, () -> medium.pushPattern(pattern, table), expected);
+            if (hopper == null || hopper.getItem(0).getItem() != new ItemStack(Blocks.IRON_ORE).getItem()) {
+                throw new IllegalStateException("AE2 did not insert the actual item at the captured endpoint");
+            }
+        } finally {
+            world.removeBlock(source, false);
+            world.removeBlock(target, false);
+        }
+        System.out.println("Lattice legacy loaded interface dispatch scenarios passed");
     }
 
     private void check(FMLCommonSetupEvent event) {

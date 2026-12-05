@@ -2,6 +2,7 @@ package dev.ae2lattice.legacy;
 
 import appeng.client.gui.me.crafting.CraftingCPUScreen;
 import com.mojang.blaze3d.matrix.MatrixStack;
+import dev.ae2lattice.server.LegacyDeliveryEndpoint;
 import dev.ae2lattice.server.LegacyJobSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
@@ -25,6 +26,7 @@ public final class ForgeCraftingPreview {
     private static boolean subscribed;
     private static int firstRow;
     private static int visibleRows;
+    private static int rowsTop;
     private static long jobId;
 
     @SubscribeEvent
@@ -91,6 +93,7 @@ public final class ForgeCraftingPreview {
                 }
             }, 9, row, right - 5, row + (bottom - row) / 2);
         }
+        rowsTop = row;
         visibleRows = Math.max(0, (bottom - row + 1) / 12);
         firstRow = Math.min(firstRow, Math.max(0, preview.rows.size() - visibleRows));
         for (int index = firstRow; index < Math.min(preview.rows.size(), firstRow + visibleRows); index++) {
@@ -105,6 +108,7 @@ public final class ForgeCraftingPreview {
     public static void protectPreview(GuiScreenEvent.MouseClickedEvent.Pre event) {
         if (subscribed && event.getGui() == sourceScreen && event.getMouseX() >= 4
                 && event.getMouseX() < Math.min(sourceScreen.width - 4, 278) && event.getMouseY() >= 26) {
+            if (event.getButton() == 0) highlightRow((int) event.getMouseY());
             event.setCanceled(true);
         }
     }
@@ -120,7 +124,16 @@ public final class ForgeCraftingPreview {
 
     @SubscribeEvent
     public static void disconnected(ClientPlayerNetworkEvent.LoggedOutEvent event) {
+        ForgeLegacyHighlight.clear();
         reset();
+    }
+
+    private static void highlightRow(int y) {
+        if (preview == null || y < rowsTop || y >= rowsTop + visibleRows * 12) return;
+        int index = firstRow + (y - rowsTop) / 12;
+        if (index >= preview.rows.size()) return;
+        LegacyDeliveryEndpoint target = preview.rows.get(index).highlight;
+        if (target != null) ForgeLegacyHighlight.show(target);
     }
 
     private static void reset() {
