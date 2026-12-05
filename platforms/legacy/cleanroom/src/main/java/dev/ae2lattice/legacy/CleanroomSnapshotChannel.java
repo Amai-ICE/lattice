@@ -11,11 +11,14 @@ import dev.ae2lattice.server.LegacyCleanroomMachineProbe;
 import dev.ae2lattice.server.LegacyCpuAccess;
 import dev.ae2lattice.server.LegacyJobSnapshot;
 import dev.ae2lattice.server.LegacyMenuAccess;
+import dev.ae2lattice.server.LegacySnapshotBatch;
 import dev.ae2lattice.server.LegacySnapshotCodec;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -28,7 +31,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import net.minecraftforge.fml.relauncher.Side;
 
 final class CleanroomSnapshotChannel {
-    private static final SimpleNetworkWrapper CHANNEL = NetworkRegistry.INSTANCE.newSimpleChannel("lattice_legacy4");
+    private static final SimpleNetworkWrapper CHANNEL = NetworkRegistry.INSTANCE.newSimpleChannel("lattice_legacy" + LegacySnapshotCodec.PROTOCOL);
     private static final Set<UUID> SUBSCRIPTIONS = new HashSet<>();
     private static int ticks;
     private static Consumer<LegacyJobSnapshot> receiver = ignored -> {};
@@ -66,6 +69,10 @@ final class CleanroomSnapshotChannel {
         MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
         if (server == null) return;
 
+        LegacySnapshotBatch snapshots = new LegacySnapshotBatch(endpoint -> {
+            WorldServer world = DimensionManager.getWorld(Integer.parseInt(endpoint.dimension));
+            return world == null ? null : LegacyCleanroomMachineProbe.read(world, endpoint);
+        });
         Iterator<UUID> subscriptions = SUBSCRIPTIONS.iterator();
         while (subscriptions.hasNext()) {
             EntityPlayerMP player = server.getPlayerList().getPlayerByUUID(subscriptions.next());
@@ -75,10 +82,8 @@ final class CleanroomSnapshotChannel {
                 continue;
             }
             CraftingCPUCluster cpu = ((LegacyMenuAccess) player.openContainer).ae2lattice$selectedCpu();
-            LegacyJobSnapshot job = cpu == null ? null : ((LegacyCpuAccess) (Object) cpu).ae2lattice$snapshot();
             Snapshot packet = new Snapshot();
-            packet.job = job == null ? null : job.withMachineReadings(endpoint ->
-                    LegacyCleanroomMachineProbe.read(player.getServerWorld(), endpoint));
+            packet.job = snapshots.read((LegacyCpuAccess) (Object) cpu);
             CHANNEL.sendTo(packet, player);
         }
     }
@@ -95,7 +100,7 @@ final class CleanroomSnapshotChannel {
     static boolean present(NetworkManager connection) {
         if (connection.isLocalChannel()) return true;
         NetworkDispatcher dispatcher = NetworkDispatcher.get(connection);
-        return dispatcher != null && "1".equals(dispatcher.getModList().get("ae2latticelegacyprobe"));
+        return dispatcher != null && LegacySnapshotCodec.PROTOCOL.equals(dispatcher.getModList().get("ae2latticelegacyprobe"));
     }
 
     static void subscribe(boolean open) {

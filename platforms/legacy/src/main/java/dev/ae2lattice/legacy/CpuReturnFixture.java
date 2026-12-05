@@ -3,6 +3,7 @@ package dev.ae2lattice.legacy;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGridNode;
@@ -24,6 +25,7 @@ import dev.ae2lattice.server.LegacyDeliveryCapture;
 import dev.ae2lattice.server.LegacyDeliveryEndpoint;
 import dev.ae2lattice.server.LegacyJobSnapshot;
 import dev.ae2lattice.server.LegacyMachineReading;
+import dev.ae2lattice.server.LegacySnapshotBatch;
 import dev.ae2lattice.server.LegacySnapshotCodec;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -101,13 +103,25 @@ final class CpuReturnFixture {
             require(endpoint.equals(outer.endpoint()), "nested routing did not restore the outer capture");
             accounting.recordDelivery(pattern, outer.endpoint());
         }
+        LegacyDeliveryEndpoint otherEndpoint = new LegacyDeliveryEndpoint("fixture", 4, 5, 6);
+        accounting.recordDelivery(pattern, otherEndpoint);
+        accounting.recordDelivery(pattern, endpoint);
         accounting.expect(pattern, item.copy().setStackSize(3));
         LegacyCpuAccounting.Return receipt = accounting.beginReturn(item);
         receipt.retire(2);
         receipt.accept(2, item.copy().setStackSize(1));
         receipt.settle();
-        LegacyJobSnapshot snapshot = accounting.snapshot(Collections.singletonMap(pattern, 2L), 42, item);
-        snapshot = snapshot.withMachineReadings(pos -> new LegacyMachineReading(pos, true, true, 10, 40));
+        LegacyJobSnapshot detached = accounting.snapshot(Collections.singletonMap(pattern, 2L), 42, item);
+        AtomicInteger reads = new AtomicInteger();
+        LegacySnapshotBatch batch = new LegacySnapshotBatch(pos -> {
+            reads.incrementAndGet();
+            return new LegacyMachineReading(pos, true, true, 10, 40);
+        });
+        LegacyCpuAccess watched = snapshotSource(detached);
+        LegacyJobSnapshot snapshot = batch.read(watched);
+        require(snapshot == batch.read(watched), "repeated subscription took a second CPU snapshot");
+        batch.read(snapshotSource(detached));
+        require(reads.get() == 2, "subscriptions did not share endpoint reads");
         ByteBuf buffer = Unpooled.buffer();
         try {
             LegacySnapshotCodec.write(buffer, snapshot);
@@ -116,14 +130,31 @@ final class CpuReturnFixture {
                     && item.equals(decoded.finalOutput()) && decoded.steps.size() == 1, "snapshot failed to round trip");
             LegacyJobSnapshot.Step step = decoded.steps.get(0);
             LegacyJobSnapshot.Output output = step.outputs.get(0);
-            require(step.machine != null && endpoint.equals(step.machine.machine) && step.machine.active
-                    && step.machine.progress == 10 && step.machine.maxProgress == 40, "snapshot changed machine state");
-            require(step.remainingRuns == 2 && endpoint.equals(step.latestDelivery) && step.inputs().size() == 1
+            require(step.deliveries.size() == 2 && endpoint.equals(step.deliveries.get(0).endpoint)
+                    && otherEndpoint.equals(step.deliveries.get(1).endpoint), "dispatch history changed or duplicated destinations");
+            LegacyMachineReading machine = step.deliveries.get(0).reading;
+            require(machine != null && endpoint.equals(machine.machine) && machine.active
+                    && machine.progress == 10 && machine.maxProgress == 40, "snapshot changed machine state");
+            require(step.remainingRuns == 2 && step.inputs().size() == 1
                     && output.outstanding == 1 && output.received == 1
                     && item.equals(output.key()) && !buffer.isReadable(), "snapshot changed output accounting");
         } finally {
             buffer.release();
         }
+    }
+
+    private static LegacyCpuAccess snapshotSource(LegacyJobSnapshot snapshot) {
+        return new LegacyCpuAccess() {
+            @Override
+            public void ae2lattice$recordDelivery(ICraftingPatternDetails pattern, LegacyDeliveryEndpoint endpoint) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public LegacyJobSnapshot ae2lattice$snapshot() {
+                return snapshot;
+            }
+        };
     }
 
     @SuppressWarnings("unchecked")

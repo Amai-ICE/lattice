@@ -23,6 +23,9 @@ public final class CleanroomCraftingPreview {
     private static GuiButton toggle;
     private static LegacyPreviewRows preview;
     private static boolean subscribed;
+    private static int firstRow;
+    private static int visibleRows;
+    private static long jobId;
 
     @SubscribeEvent
     public static void addToggle(GuiScreenEvent.InitGuiEvent.Post event) {
@@ -57,6 +60,9 @@ public final class CleanroomCraftingPreview {
 
     static void accept(LegacyJobSnapshot next) {
         if (!subscribed || Minecraft.getMinecraft().currentScreen != sourceScreen) return;
+        long nextJobId = next == null ? 0 : next.jobId;
+        if (nextJobId != jobId) firstRow = 0;
+        jobId = nextJobId;
         preview = LegacyPreviewRows.from(next, I18n::format, stack -> stack.createItemStack().getDisplayName());
     }
 
@@ -91,8 +97,10 @@ public final class CleanroomCraftingPreview {
                 }
             }, 9, row, right - 5, row + (bottom - row) / 2);
         }
-        for (LegacyPreviewRows.Row entry : preview.rows) {
-            if (row + 10 >= bottom) return;
+        visibleRows = Math.max(0, (bottom - row + 1) / 12);
+        firstRow = Math.min(firstRow, Math.max(0, preview.rows.size() - visibleRows));
+        for (int index = firstRow; index < Math.min(preview.rows.size(), firstRow + visibleRows); index++) {
+            LegacyPreviewRows.Row entry = preview.rows.get(index);
             font.drawString(font.trimStringToWidth(entry.text, right - 15 - entry.indent),
                     9 + entry.indent, row, entry.color);
             row += 12;
@@ -105,13 +113,23 @@ public final class CleanroomCraftingPreview {
         Minecraft minecraft = Minecraft.getMinecraft();
         int x = Mouse.getEventX() * sourceScreen.width / minecraft.displayWidth;
         int y = sourceScreen.height - Mouse.getEventY() * sourceScreen.height / minecraft.displayHeight - 1;
-        if (x >= 4 && x < Math.min(sourceScreen.width - 4, 278) && y >= 26) event.setCanceled(true);
+        if (x >= 4 && x < Math.min(sourceScreen.width - 4, 278) && y >= 26) {
+            int direction = Integer.signum(Mouse.getEventDWheel());
+            if (preview != null && direction != 0) {
+                firstRow = Math.max(0, Math.min(Math.max(0, preview.rows.size() - visibleRows),
+                        firstRow - 3 * direction));
+            }
+            event.setCanceled(true);
+        }
     }
 
     private static void reset() {
         sourceScreen = null;
         toggle = null;
         subscribed = false;
+        firstRow = 0;
+        visibleRows = 0;
+        jobId = 0;
         preview = null;
     }
 

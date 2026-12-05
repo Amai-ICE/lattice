@@ -23,6 +23,9 @@ public final class ForgeCraftingPreview {
     private static Screen sourceScreen;
     private static LegacyPreviewRows preview;
     private static boolean subscribed;
+    private static int firstRow;
+    private static int visibleRows;
+    private static long jobId;
 
     @SubscribeEvent
     public static void addToggle(GuiScreenEvent.InitGuiEvent.Post event) {
@@ -47,6 +50,9 @@ public final class ForgeCraftingPreview {
 
     static void accept(LegacyJobSnapshot next) {
         if (!subscribed || Minecraft.getInstance().screen != sourceScreen) return;
+        long nextJobId = next == null ? 0 : next.jobId;
+        if (nextJobId != jobId) firstRow = 0;
+        jobId = nextJobId;
         preview = LegacyPreviewRows.from(next, (key, arguments) ->
                 new TranslationTextComponent(key, arguments).getString(),
                 stack -> stack.createItemStack().getHoverName().getString());
@@ -85,8 +91,10 @@ public final class ForgeCraftingPreview {
                 }
             }, 9, row, right - 5, row + (bottom - row) / 2);
         }
-        for (LegacyPreviewRows.Row entry : preview.rows) {
-            if (row + 10 >= bottom) return;
+        visibleRows = Math.max(0, (bottom - row + 1) / 12);
+        firstRow = Math.min(firstRow, Math.max(0, preview.rows.size() - visibleRows));
+        for (int index = firstRow; index < Math.min(preview.rows.size(), firstRow + visibleRows); index++) {
+            LegacyPreviewRows.Row entry = preview.rows.get(index);
             font.draw(pose, font.plainSubstrByWidth(entry.text, right - 15 - entry.indent),
                     9 + entry.indent, row, entry.color);
             row += 12;
@@ -102,6 +110,15 @@ public final class ForgeCraftingPreview {
     }
 
     @SubscribeEvent
+    public static void scrollPreview(GuiScreenEvent.MouseScrollEvent.Pre event) {
+        if (!subscribed || preview == null || event.getGui() != sourceScreen || event.getMouseX() < 4
+                || event.getMouseX() >= Math.min(sourceScreen.width - 4, 278) || event.getMouseY() < 26) return;
+        firstRow = Math.max(0, Math.min(Math.max(0, preview.rows.size() - visibleRows),
+                firstRow - 3 * (int) Math.signum(event.getScrollDelta())));
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent
     public static void disconnected(ClientPlayerNetworkEvent.LoggedOutEvent event) {
         reset();
     }
@@ -109,6 +126,9 @@ public final class ForgeCraftingPreview {
     private static void reset() {
         sourceScreen = null;
         subscribed = false;
+        firstRow = 0;
+        visibleRows = 0;
+        jobId = 0;
         preview = null;
     }
 

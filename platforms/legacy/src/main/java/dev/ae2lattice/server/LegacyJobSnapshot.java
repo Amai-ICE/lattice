@@ -35,10 +35,13 @@ public final class LegacyJobSnapshot {
         Map<LegacyDeliveryEndpoint, LegacyMachineReading> readings = new HashMap<>();
         List<Step> sampled = new ArrayList<>(steps.size());
         for (Step step : steps) {
-            LegacyDeliveryEndpoint endpoint = step.latestDelivery;
-            if (endpoint != null && !readings.containsKey(endpoint)) readings.put(endpoint, probe.apply(endpoint));
-            sampled.add(new Step(step.pattern, step.remainingRuns, step.inputs, step.outputs, endpoint,
-                    readings.get(endpoint)));
+            List<Delivery> deliveries = new ArrayList<>(step.deliveries.size());
+            for (Delivery delivery : step.deliveries) {
+                LegacyDeliveryEndpoint endpoint = delivery.endpoint;
+                if (!readings.containsKey(endpoint)) readings.put(endpoint, probe.apply(endpoint));
+                deliveries.add(new Delivery(endpoint, readings.get(endpoint)));
+            }
+            sampled.add(new Step(step.pattern, step.remainingRuns, step.inputs, step.outputs, deliveries));
         }
         return new LegacyJobSnapshot(jobId, elapsedNanos, finalOutput, sampled);
     }
@@ -46,18 +49,16 @@ public final class LegacyJobSnapshot {
     public static final class Step {
         public final long remainingRuns;
         public final List<Output> outputs;
-        @Nullable public final LegacyDeliveryEndpoint latestDelivery;
-        @Nullable public final LegacyMachineReading machine;
+        public final List<Delivery> deliveries;
         private final ItemStack pattern;
         private final List<IAEItemStack> inputs;
 
         Step(ItemStack pattern, long remainingRuns, List<IAEItemStack> inputs, List<Output> outputs,
-                @Nullable LegacyDeliveryEndpoint latestDelivery, @Nullable LegacyMachineReading machine) {
+                List<Delivery> deliveries) {
             this.pattern = pattern.copy();
             this.inputs = copyStacks(inputs);
             this.remainingRuns = remainingRuns;
-            this.latestDelivery = latestDelivery;
-            this.machine = machine;
+            this.deliveries = Collections.unmodifiableList(new ArrayList<>(deliveries));
             this.outputs = Collections.unmodifiableList(new ArrayList<>(outputs));
         }
 
@@ -75,6 +76,16 @@ public final class LegacyJobSnapshot {
 
         public ItemStack pattern() {
             return pattern.copy();
+        }
+    }
+
+    public static final class Delivery {
+        public final LegacyDeliveryEndpoint endpoint;
+        @Nullable public final LegacyMachineReading reading;
+
+        Delivery(LegacyDeliveryEndpoint endpoint, @Nullable LegacyMachineReading reading) {
+            this.endpoint = endpoint;
+            this.reading = reading;
         }
     }
 

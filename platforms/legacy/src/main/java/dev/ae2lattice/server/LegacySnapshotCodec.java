@@ -13,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
 
 /** Target-local wire layout for detached legacy crafting job snapshots. */
 public final class LegacySnapshotCodec {
-    private static final int FORMAT = 4;
+    public static final String PROTOCOL = "5";
+    private static final int FORMAT = Integer.parseInt(PROTOCOL);
 
     public static void write(ByteBuf buffer, @Nullable LegacyJobSnapshot snapshot) {
         buffer.writeByte(FORMAT);
@@ -29,8 +30,11 @@ public final class LegacySnapshotCodec {
             List<IAEItemStack> inputs = step.inputs();
             buffer.writeInt(inputs.size());
             for (IAEItemStack input : inputs) LegacyStackCodec.write(buffer, input);
-            writeEndpoint(buffer, step.latestDelivery);
-            writeMachine(buffer, step.machine);
+            buffer.writeInt(step.deliveries.size());
+            for (LegacyJobSnapshot.Delivery delivery : step.deliveries) {
+                writeEndpoint(buffer, delivery.endpoint);
+                writeMachine(buffer, delivery.reading);
+            }
             buffer.writeInt(step.outputs.size());
             for (LegacyJobSnapshot.Output output : step.outputs) {
                 LegacyStackCodec.write(buffer, output.key());
@@ -57,8 +61,13 @@ public final class LegacySnapshotCodec {
             int inputCount = readCount(buffer, 1);
             List<IAEItemStack> inputs = new ArrayList<>(inputCount);
             for (int input = 0; input < inputCount; input++) inputs.add(LegacyStackCodec.read(buffer));
-            LegacyDeliveryEndpoint endpoint = readEndpoint(buffer);
-            LegacyMachineReading machine = readMachine(buffer);
+            int deliveryCount = readCount(buffer, 2);
+            List<LegacyJobSnapshot.Delivery> deliveries = new ArrayList<>(deliveryCount);
+            for (int delivery = 0; delivery < deliveryCount; delivery++) {
+                LegacyDeliveryEndpoint endpoint = readEndpoint(buffer);
+                if (endpoint == null) throw new DecoderException("Missing legacy delivery destination");
+                deliveries.add(new LegacyJobSnapshot.Delivery(endpoint, readMachine(buffer)));
+            }
             int outputCount = readCount(buffer, 2 * Long.BYTES + 1);
             List<LegacyJobSnapshot.Output> outputs = new ArrayList<>(outputCount);
             for (int output = 0; output < outputCount; output++) {
@@ -67,7 +76,7 @@ public final class LegacySnapshotCodec {
                 outputs.add(new LegacyJobSnapshot.Output(key, buffer.readLong(), buffer.readLong()));
             }
             steps.add(new LegacyJobSnapshot.Step(pattern == null ? ItemStack.EMPTY : pattern.createItemStack(),
-                    remaining, inputs, outputs, endpoint, machine));
+                    remaining, inputs, outputs, deliveries));
         }
         return new LegacyJobSnapshot(id, elapsed, target, steps);
     }

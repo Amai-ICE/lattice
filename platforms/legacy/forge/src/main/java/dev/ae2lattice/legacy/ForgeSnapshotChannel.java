@@ -12,11 +12,15 @@ import dev.ae2lattice.server.LegacyCpuAccess;
 import dev.ae2lattice.server.LegacyJobSnapshot;
 import dev.ae2lattice.server.LegacyForgeMachineProbe;
 import dev.ae2lattice.server.LegacyMenuAccess;
+import dev.ae2lattice.server.LegacySnapshotBatch;
 import dev.ae2lattice.server.LegacySnapshotCodec;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.RegistryKey;
+import net.minecraft.util.registry.Registry;
+import net.minecraft.world.server.ServerWorld;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -28,7 +32,7 @@ import net.minecraftforge.fml.network.simple.SimpleChannel;
 import net.minecraftforge.fml.server.ServerLifecycleHooks;
 
 final class ForgeSnapshotChannel {
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = LegacySnapshotCodec.PROTOCOL;
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("ae2latticelegacyprobe", "crafting"),
             () -> PROTOCOL, NetworkRegistry.acceptMissingOr(PROTOCOL), NetworkRegistry.acceptMissingOr(PROTOCOL));
@@ -75,6 +79,11 @@ final class ForgeSnapshotChannel {
         if (event.phase != TickEvent.Phase.END || SUBSCRIPTIONS.isEmpty() || ++ticks % UPDATE_INTERVAL != 0) return;
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
+        LegacySnapshotBatch snapshots = new LegacySnapshotBatch(endpoint -> {
+            ServerWorld world = server.getLevel(RegistryKey.create(Registry.DIMENSION_REGISTRY,
+                    new ResourceLocation(endpoint.dimension)));
+            return world == null ? null : LegacyForgeMachineProbe.read(world, endpoint);
+        });
         Iterator<UUID> subscriptions = SUBSCRIPTIONS.iterator();
         while (subscriptions.hasNext()) {
             ServerPlayerEntity player = server.getPlayerList().getPlayer(subscriptions.next());
@@ -84,9 +93,7 @@ final class ForgeSnapshotChannel {
                 continue;
             }
             CraftingCPUCluster cpu = ((LegacyMenuAccess) player.containerMenu).ae2lattice$selectedCpu();
-            LegacyJobSnapshot job = cpu == null ? null : ((LegacyCpuAccess) (Object) cpu).ae2lattice$snapshot();
-            if (job != null) job = job.withMachineReadings(endpoint ->
-                    LegacyForgeMachineProbe.read(player.getLevel(), endpoint));
+            LegacyJobSnapshot job = snapshots.read((LegacyCpuAccess) (Object) cpu);
             CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Snapshot(job));
         }
     }

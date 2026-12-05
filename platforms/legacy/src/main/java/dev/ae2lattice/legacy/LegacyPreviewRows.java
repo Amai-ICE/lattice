@@ -1,7 +1,9 @@
 package dev.ae2lattice.legacy;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.function.Function;
 
@@ -34,24 +36,22 @@ final class LegacyPreviewRows {
         }
         for (LegacyJobSnapshot.Step step : job.steps) {
             result.rows.add(new Row(labels.format("gui.ae2lattice.node.pending", step.remainingRuns), 0xFFB8B8B8, 0));
-            LegacyDeliveryEndpoint endpoint = step.latestDelivery;
-            if (endpoint != null) {
+            Set<LegacyDeliveryEndpoint> displayed = new HashSet<>();
+            for (LegacyJobSnapshot.Delivery delivery : step.deliveries) {
+                LegacyMachineReading machine = delivery.reading;
+                LegacyDeliveryEndpoint location = machine == null ? delivery.endpoint : machine.machine;
+                if (!displayed.add(location)) continue;
                 result.rows.add(new Row(labels.format("gui.ae2lattice.machine.tooltip.position",
-                        endpoint.x, endpoint.y, endpoint.z, endpoint.dimension), 0xFFB8B8B8, 7));
-            }
-            LegacyMachineReading machine = step.machine;
-            if (machine != null) {
-                if (!machine.machine.equals(endpoint)) {
-                    LegacyDeliveryEndpoint controller = machine.machine;
-                    result.rows.add(new Row(labels.format("gui.ae2lattice.machine.tooltip.position",
-                            controller.x, controller.y, controller.z, controller.dimension), 0xFFB8B8B8, 7));
-                }
-                String state = machine.active ? "working" : machine.enabled ? "idle" : "suspended";
-                result.rows.add(new Row(labels.format("gui.ae2lattice.machine.state." + state), 0xFFB8B8B8, 7));
-                if (machine.maxProgress > 0) {
-                    result.rows.add(new Row(labels.format("gui.ae2lattice.machine.progress",
-                            String.format(Locale.ROOT, "%.1f", machine.progress / 20.0),
-                            String.format(Locale.ROOT, "%.1f", machine.maxProgress / 20.0)), 0xFFB8B8B8, 7));
+                        location.x, location.y, location.z, location.dimension), 0xFFB8B8B8, 7));
+                if (machine != null) {
+                    String state = machine.active ? "working" : machine.enabled ? "idle" : "suspended";
+                    result.rows.add(new Row(labels.format("gui.ae2lattice.machine.state." + state),
+                            0xFFB8B8B8, 7));
+                    if (machine.maxProgress > 0) {
+                        result.rows.add(new Row(labels.format("gui.ae2lattice.machine.progress",
+                                String.format(Locale.ROOT, "%.1f", machine.progress / 20.0),
+                                String.format(Locale.ROOT, "%.1f", machine.maxProgress / 20.0)), 0xFFB8B8B8, 7));
+                    }
                 }
             }
             for (LegacyJobSnapshot.Output output : step.outputs) {

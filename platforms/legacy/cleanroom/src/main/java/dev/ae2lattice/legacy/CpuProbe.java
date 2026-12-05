@@ -6,6 +6,7 @@ import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.tile.crafting.TileCraftingTile;
 import appeng.util.item.AEItemStack;
 import dev.ae2lattice.server.LegacyGregTechFixture;
+import dev.ae2lattice.server.LegacySnapshotCodec;
 import net.minecraft.init.Items;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraft.item.ItemStack;
@@ -16,7 +17,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 
-@Mod(modid = "ae2latticelegacyprobe", name = "Lattice legacy CPU development probe", version = "1",
+@Mod(modid = "ae2latticelegacyprobe", name = "Lattice legacy CPU development probe", version = LegacySnapshotCodec.PROTOCOL,
         dependencies = "required-after:appliedenergistics2")
 public final class CpuProbe {
     @Mod.EventHandler
