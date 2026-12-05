@@ -30,6 +30,11 @@ forgeTargets.each { target, suffix ->
                     "-PminecraftTarget=${target}"] + childTasks.tokenize()
             if (forgeJavaHome.present) environment 'JAVA_HOME', forgeJavaHome.get()
             if (gradle.startParameter.offline) args '--offline'
+            if (taskName.startsWith('runForge')) {
+                ['forgeEmi', 'forgeGregTech'].each { optionalMod ->
+                    if (providers.gradleProperty(optionalMod).present) args "-P${optionalMod}"
+                }
+            }
             if (providers.gradleProperty('mod_version').present) {
                 args "-Pmod_version=${providers.gradleProperty('mod_version').get()}"
             }
