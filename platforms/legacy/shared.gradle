@@ -3,7 +3,8 @@ sourceSets.main.java {
     srcDir '../src/main/java'
     srcDir repository.dir('src/main/java')
     include 'dev/ae2lattice/legacy/**', 'dev/ae2lattice/mixin/legacy/**',
-            'dev/ae2lattice/server/OutputLedger.java', 'dev/ae2lattice/server/Legacy*.java'
+            'dev/ae2lattice/server/OutputLedger.java', 'dev/ae2lattice/server/Legacy*.java',
+            'dev/ae2lattice/client/TreeLayout.java'
 }
 sourceSets.main.resources.srcDir('../src/main/resources')
 processResources {

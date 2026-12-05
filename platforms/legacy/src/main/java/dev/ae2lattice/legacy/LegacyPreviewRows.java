@@ -16,6 +16,7 @@ final class LegacyPreviewRows {
     }
 
     final List<Row> rows = new ArrayList<>();
+    @Nullable LegacyPreviewGraph graph;
 
     static LegacyPreviewRows from(@Nullable LegacyJobSnapshot job, Labels labels,
             Function<IAEItemStack, String> itemName) {
@@ -24,6 +25,7 @@ final class LegacyPreviewRows {
             result.rows.add(new Row(labels.format("gui.ae2lattice.empty.no_job"), 0xFFE0E0E0, 0));
             return result;
         }
+        result.graph = LegacyPreviewGraph.from(job, itemName);
         IAEItemStack target = job.finalOutput();
         if (target != null) {
             result.rows.add(new Row(labels.format("gui.ae2lattice.cpu.crafting", target.getStackSize(),

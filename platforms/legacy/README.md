@@ -36,7 +36,8 @@ additions to the waiting list record real expected output and container items.
 Both loaders register a target-local snapshot channel and have a development
 crafting-menu preview. Accepted legacy interface dispatches report detached destination coordinates.
 Cleanroom additionally reads vanilla furnace progress in already loaded chunks.
-The next integration work covers shared graph rendering and machine detail. The probes exercise the real CPU insertion and requester paths with unplaced
+The crafting-menu preview uses the shared graph layout. Runtime and packaged
+validation still need to cover live job delivery and machine detail. The probes exercise the real CPU insertion and requester paths with unplaced
 CPUs. The detached snapshot also round-trips through each target's AE2 stack
 codec.
 End-to-end legacy crafting, UI, and GTCEu machine behavior remain open.

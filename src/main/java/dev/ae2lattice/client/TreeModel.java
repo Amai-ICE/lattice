@@ -1,7 +1,6 @@
 package dev.ae2lattice.client;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -28,7 +27,6 @@ public final class TreeModel {
         public final AEKey key;
         public final int patternId; // -1 = raw material
         public float x, y;
-        int rank = -1;
         public final List<Edge> in = new ArrayList<>();
         public final List<Edge> out = new ArrayList<>();
         public long pulseUntil;
@@ -188,57 +186,12 @@ public final class TreeModel {
 
     private void layout() {
         if (nodes.isEmpty()) return;
-        for (var n : nodes) n.rank = -1;
-        int cap = nodes.size() + 1;
-        if (root != null) root.rank = 0;
-        relax(cap);
-        // nodes that don't lead to the root (byproducts etc.): seed them next to their consumers or at rank 1
-        for (var n : nodes) {
-            if (n.rank < 0 && n.out.stream().noneMatch(e -> e.to.rank >= 0)) {
-                n.rank = 1;
-            }
-        }
-        relax(cap);
-        for (var n : nodes) if (n.rank < 0) n.rank = 1;
-
-        int maxRank = nodes.stream().mapToInt(n -> n.rank).max().orElse(0);
-        Map<Integer, List<Node>> byRank = new HashMap<>();
-        for (var n : nodes) byRank.computeIfAbsent(n.rank, k -> new ArrayList<>()).add(n);
-
-        Map<Node, Float> placedY = new IdentityHashMap<>();
-        for (int r = 0; r <= maxRank; r++) {
-            var list = byRank.getOrDefault(r, List.of());
-            record Desired(Node n, float d) {}
-            var ds = new ArrayList<Desired>();
-            for (var n : list) {
-                float sum = 0;
-                int cnt = 0;
-                for (var e : n.out) {
-                    var y = placedY.get(e.to);
-                    if (y != null) {
-                        sum += y;
-                        cnt++;
-                    }
-                }
-                ds.add(new Desired(n, cnt > 0 ? sum / cnt : 0));
-            }
-            ds.sort(Comparator.comparingDouble(Desired::d));
-            float nextFree = Float.NEGATIVE_INFINITY;
-            float[] ys = new float[ds.size()];
-            float shift = 0;
-            for (int i = 0; i < ds.size(); i++) {
-                ys[i] = Math.max(ds.get(i).d, nextFree);
-                nextFree = ys[i] + ROW_H + MachineMatrix.height(state(ds.get(i).n)) - CHIP_H;
-                shift += ds.get(i).d - ys[i];
-            }
-            if (!ds.isEmpty()) shift /= ds.size();
-            for (int i = 0; i < ds.size(); i++) {
-                var n = ds.get(i).n;
-                n.y = ys[i] + shift;
-                n.x = (maxRank - n.rank) * COL_W;
-                placedY.put(n, n.y);
-            }
-        }
+        TreeLayout.place(nodes, root, edges, edge -> edge.from, edge -> edge.to,
+                COL_W, node -> ROW_H + MachineMatrix.height(state(node)) - CHIP_H,
+                (node, x, y) -> {
+                    node.x = x;
+                    node.y = y;
+                });
         minX = minY = Float.MAX_VALUE;
         maxX = maxY = -Float.MAX_VALUE;
         for (var n : nodes) {
@@ -246,20 +199,6 @@ public final class TreeModel {
             minY = Math.min(minY, n.y);
             maxX = Math.max(maxX, n.x + NODE_W);
             maxY = Math.max(maxY, n.y + NODE_H + 1 + MachineMatrix.height(state(n)));
-        }
-    }
-
-    private void relax(int cap) {
-        boolean changed = true;
-        int guard = 0;
-        while (changed && guard++ < cap) {
-            changed = false;
-            for (var e : edges) {
-                if (e.to.rank >= 0 && e.from.rank < e.to.rank + 1 && e.to.rank + 1 <= cap) {
-                    e.from.rank = e.to.rank + 1;
-                    changed = true;
-                }
-            }
         }
     }
 

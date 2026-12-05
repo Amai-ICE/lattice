@@ -72,6 +72,19 @@ public final class ForgeCraftingPreview {
             font.draw(pose, new TranslationTextComponent("gui.ae2lattice.empty.waiting.hint"), 9, row, 0xFFE0E0E0);
             return;
         }
+        if (preview.graph != null) {
+            row = preview.graph.draw(new LegacyPreviewGraph.Painter() {
+                @Override
+                public void fill(int x, int y, int right, int bottom, int color) {
+                    AbstractGui.fill(pose, x, y, right, bottom, color);
+                }
+
+                @Override
+                public void label(String text, int x, int y, int width, int color) {
+                    font.draw(pose, font.plainSubstrByWidth(text, width), x, y, color);
+                }
+            }, 9, row, right - 5, row + (bottom - row) / 2);
+        }
         for (LegacyPreviewRows.Row entry : preview.rows) {
             if (row + 10 >= bottom) return;
             font.draw(pose, font.plainSubstrByWidth(entry.text, right - 15 - entry.indent),
