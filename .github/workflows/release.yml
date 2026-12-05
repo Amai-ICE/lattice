@@ -1,16 +1,16 @@
-# Push a tag like v1.0.1 -> build, then publish to GitHub Releases, Modrinth and CurseForge.
+# Run manually on a release tag to publish to GitHub Releases, Modrinth and CurseForge.
 # The version comes from the tag; release notes come from that version's "## x.y.z" section in CHANGELOG.md.
 name: Release
 
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     env:
       CF_PROJECT_ID: '1835183'
@@ -43,7 +43,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew build -Pmod_version="$VERSION" --no-daemon
-          JAR="build/libs/ae2lattice-1.21.1-$VERSION.jar"
+          JAR="versions/1.21.1/build/libs/ae2lattice-mc1.21.1-neoforge-$VERSION.jar"
           test -f "$JAR"
           echo "JAR=$JAR" >> "$GITHUB_ENV"
 

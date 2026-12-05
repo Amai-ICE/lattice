@@ -51,9 +51,26 @@ In singleplayer, just install it on the client.
 
 ## Building
 
+The supported build target is Minecraft 1.21.1 on NeoForge. Use Java 21 and the
+repository Gradle wrapper. Stonecutter uses 1.21.1 as both the active development
+version and the source-control version.
+
+```sh
+./gradlew :1.21.1:build
+./gradlew buildAll
+./gradlew checkAll
+./gradlew collectReleaseArtifacts
+./gradlew :1.21.1:runClient
+./gradlew :1.21.1:runServer
+./gradlew "Reset active project"
 ```
-./gradlew build
-```
+
+`checkAll` runs JUnit and the dedicated-server crafting GameTests. Start the
+client and server separately when using the shared local `run/` directory.
+The built JAR is in `versions/1.21.1/build/libs/` and includes the release,
+Minecraft version, and loader in its filename. Artifact collection writes to
+`build/release-artifacts/`. Run Stonecutter switching and reset commands in
+their own Gradle invocation before building or committing.
 
 ## License
 

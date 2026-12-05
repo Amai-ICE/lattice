@@ -9,7 +9,7 @@ version = mod_version
 group = mod_group_id
 
 base {
-    archivesName = "${mod_id}-${minecraft_version}"
+    archivesName = "${mod_id}-mc${minecraft_version}-neoforge"
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -35,9 +35,13 @@ neoForge {
     gameTestMod.sourceSet(sourceSets.gameTest)
 
     runs {
-        client { client() }
+        client {
+            client()
+            gameDirectory = rootProject.layout.projectDirectory.dir('run')
+        }
         server {
             server()
+            gameDirectory = rootProject.layout.projectDirectory.dir('run')
             programArgument '--nogui'
         }
         craftingGameTest {
@@ -94,7 +98,7 @@ tasks.named('jar', Jar).configure {
                 'Specification-Title'     : mod_id,
                 'Specification-Vendor'    : mod_authors,
                 'Specification-Version'   : '1',
-                'Implementation-Title'    : project.name,
+                'Implementation-Title'    : rootProject.name,
                 'Implementation-Version'  : project.jar.archiveVersion,
                 'Implementation-Vendor'   : mod_authors,
         ])
@@ -112,7 +116,7 @@ modrinth {
     gameVersions = [minecraft_version]
     loaders = ['neoforge']
     // release-notes.md is written by the release workflow (this version's section of CHANGELOG.md)
-    changelog = file('release-notes.md').exists() ? file('release-notes.md').text : ''
+    changelog = rootProject.file('release-notes.md').exists() ? rootProject.file('release-notes.md').text : ''
     dependencies {
         required.project 'ae2'
         optional.project 'emi'
