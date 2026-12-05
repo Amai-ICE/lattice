@@ -82,10 +82,8 @@ final class MachineProbe {
         try {
             if (be instanceof AbstractFurnaceBlockEntity furnace) return furnace(furnace);
             if (be instanceof appeng.blockentity.crafting.MolecularAssemblerBlockEntity ma) return assembler(ma);
-            //? if >=1.21 {
             var gt = gregtech(be);
             if (gt != null) return gt;
-            //?}
         } catch (Throwable ignored) {
             // an unexpected machine implementation must never break the snapshot
         }
@@ -139,7 +137,6 @@ final class MachineProbe {
         return new Reading(MachineState.WORKING, ma.getCraftingProgress(), -100, null, making, null, List.of(), null);
     }
 
-    //? if >=1.21 {
     /** GregTech CEu: MetaMachineBlockEntity -> MetaMachine -> RecipeLogic. Reflection, so GT stays optional. */
     @Nullable
     private static Reading gregtech(BlockEntity be) {
@@ -172,6 +169,7 @@ final class MachineProbe {
         if (st == MachineState.IDLE || st == MachineState.UNKNOWN || (st == MachineState.SUSPENDED && max <= 0)) {
             return gregTechState(st);
         }
+        //? if >=1.21 {
         Object rolled = Reflect.invoke(logic, "getLastRecipe");
         Object unrolled = Reflect.invoke(logic, "getLastUnrolledRecipe");
         Object execution = unrolled != null ? unrolled : rolled;
@@ -185,16 +183,26 @@ final class MachineProbe {
         return new Reading(st, progress, max, st == MachineState.WAITING ? reason : null,
                 recipeOutputItems(sampled != null ? sampled : active), null, recipeGroups(active, sampled), id,
                 GregTechRecipe.read(recipeValue(origin), active));
+        //?} else {
+        /*
+        var id = recipeId(Reflect.invoke(logic, "getLastOriginRecipe"));
+        return new Reading(st, progress, max, st == MachineState.WAITING ? reason : null,
+                Set.of(), null, List.of(), id, GregTechRecipe.read(null, null));
+        *///?}
     }
 
+    //? if >=1.21 {
     @Nullable
     private static Object recipeValue(@Nullable Object recipe) {
         return recipe instanceof RecipeHolder<?> holder ? holder.value() : recipe;
     }
+    //?}
 
     @Nullable
     private static ResourceLocation recipeId(@Nullable Object recipe) {
+        //? if >=1.21 {
         if (recipe instanceof RecipeHolder<?> holder) return holder.id();
+        //?}
         Object id = Reflect.field(recipe, "id");
         if (id == null) id = Reflect.invoke(recipe, "getId");
         return id instanceof ResourceLocation location ? location : null;
@@ -204,6 +212,7 @@ final class MachineProbe {
         return new Reading(state, 0, 0, null, Set.of(), null, List.of(), null, GregTechRecipe.read(null, null));
     }
 
+    //? if >=1.21 {
     /**
      * The running recipe's inputs and outputs with amounts (what Jade shows). GregTech consumes inputs when a
      * recipe starts, so during processing they're in no slot - this is where they are.

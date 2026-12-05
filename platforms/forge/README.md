@@ -39,6 +39,9 @@ The Forge JAR compiles and reobfuscates. The 24 unit tests and all six shared
 crafting GameTests passed with the optional mods absent. The GameTest runtime
 reported six applied AE2 hooks.
 
-GTCEu recipe and live machine validation, full interactive client checks, and
-snapshot performance measurements are open. Forge 1.20.1's GT recipe matching
-is disabled pending dependency-specific ingredient decoding and validation.
+A dedicated server reached ready state with optional GTCEu 7.5.3 enabled.
+Use `-PforgeGregTech` with the Forge wrapper to load the remapped fixture.
+The adapter reads machine state, progress, waiting reason, and original recipe
+identity. Recipe contents and matching remain disabled on Forge. Live machine
+validation, interactive client checks, and snapshot performance measurements
+remain open.

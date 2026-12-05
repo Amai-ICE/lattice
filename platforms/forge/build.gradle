@@ -55,6 +55,9 @@ dependencies {
     // Modrinth version ID for the Forge release of AE2 15.4.12.
     implementation fg.deobf('maven.modrinth:ae2:QRpVsqDI')
     runtimeOnly fg.deobf('maven.modrinth:guideme:UD2nQxJx')
+    if (providers.gradleProperty('forgeGregTech').isPresent()) {
+        runtimeOnly fg.deobf('maven.modrinth:gregtechceu-modern:yLwvjuvy')
+    }
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
     compileOnly 'dev.emi:emi-forge:1.1.24+1.20.1:api'
