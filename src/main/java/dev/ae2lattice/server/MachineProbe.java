@@ -11,14 +11,26 @@ import dev.ae2lattice.net.SnapshotData.InvGroup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+//? if >=1.21 {
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
+//?}
 import net.minecraft.world.item.crafting.RecipeType;
+//? if <1.21 {
+/*
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.crafting.Recipe;
+*///?}
 import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.SmokerBlockEntity;
+//? if >=1.21 {
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+//?} else {
+/*
+import net.minecraftforge.fluids.FluidStack;
+*///?}
 
 import org.jetbrains.annotations.Nullable;
 
@@ -70,8 +82,10 @@ final class MachineProbe {
         try {
             if (be instanceof AbstractFurnaceBlockEntity furnace) return furnace(furnace);
             if (be instanceof appeng.blockentity.crafting.MolecularAssemblerBlockEntity ma) return assembler(ma);
+            //? if >=1.21 {
             var gt = gregtech(be);
             if (gt != null) return gt;
+            //?}
         } catch (Throwable ignored) {
             // an unexpected machine implementation must never break the snapshot
         }
@@ -99,7 +113,12 @@ final class MachineProbe {
         if (f.getLevel() != null) {
             RecipeType<? extends AbstractCookingRecipe> type = f instanceof BlastFurnaceBlockEntity ? RecipeType.BLASTING
                     : f instanceof SmokerBlockEntity ? RecipeType.SMOKING : RecipeType.SMELTING;
+            //? if >=1.21 {
             rid = f.getLevel().getRecipeManager().getRecipeFor(type, new SingleRecipeInput(input), f.getLevel()).map(RecipeHolder::id).orElse(null);
+            //?} else {
+            /*
+            rid = f.getLevel().getRecipeManager().getRecipeFor(type, new SimpleContainer(input), f.getLevel()).map(Recipe::getId).orElse(null);
+            *///?}
         }
         return new Reading(st, progress, total, null, Set.of(), consuming, List.of(), rid);
     }
@@ -120,6 +139,7 @@ final class MachineProbe {
         return new Reading(MachineState.WORKING, ma.getCraftingProgress(), -100, null, making, null, List.of(), null);
     }
 
+    //? if >=1.21 {
     /** GregTech CEu: MetaMachineBlockEntity -> MetaMachine -> RecipeLogic. Reflection, so GT stays optional. */
     @Nullable
     private static Reading gregtech(BlockEntity be) {
@@ -258,5 +278,6 @@ final class MachineProbe {
         return new ItemStack[0];
     }
 
+    //?}
     private MachineProbe() {}
 }

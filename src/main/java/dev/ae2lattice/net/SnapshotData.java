@@ -8,12 +8,24 @@ import org.jetbrains.annotations.Nullable;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import net.minecraft.core.BlockPos;
+//? if >=1.21 {
 import net.minecraft.network.RegistryFriendlyByteBuf;
+//?} else {
+/*
+import net.minecraft.network.FriendlyByteBuf;
+*///?}
 import net.minecraft.network.chat.Component;
+//? if >=1.21 {
 import net.minecraft.network.chat.ComponentSerialization;
+//?}
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+//? if >=1.21 {
 import net.neoforged.neoforge.fluids.FluidStack;
+//?} else {
+/*
+import net.minecraftforge.fluids.FluidStack;
+*///?}
 
 /**
  * Everything the client needs to draw one CPU's job. Structure (patterns) is only included when it changed.
@@ -21,13 +33,23 @@ import net.neoforged.neoforge.fluids.FluidStack;
 public final class SnapshotData {
 
     public record PatternInfo(int id, List<GenericStack> outputs, List<GenericStack> inputs) {
+        //? if >=1.21 {
         void write(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        void write(FriendlyByteBuf b) {
+        *///?}
             b.writeVarInt(id);
             writeStacks(b, outputs);
             writeStacks(b, inputs);
         }
 
+        //? if >=1.21 {
         static PatternInfo read(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        static PatternInfo read(FriendlyByteBuf b) {
+        *///?}
             return new PatternInfo(b.readVarInt(), readStacks(b), readStacks(b));
         }
 
@@ -81,29 +103,59 @@ public final class SnapshotData {
      */
     public record InvGroup(String kind, List<ItemStack> items, int emptySlots, List<FluidStack> fluids,
             List<Integer> fluidCapacity) {
+        //? if >=1.21 {
         void write(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        void write(FriendlyByteBuf b) {
+        *///?}
             b.writeUtf(kind, 16);
             b.writeVarInt(items.size());
+            //? if >=1.21 {
             for (var s : items) ItemStack.OPTIONAL_STREAM_CODEC.encode(b, s);
+            //?} else {
+            /*
+            for (var s : items) b.writeItem(s);
+            *///?}
             b.writeVarInt(emptySlots);
             b.writeVarInt(fluids.size());
             for (int i = 0; i < fluids.size(); i++) {
+                //? if >=1.21 {
                 FluidStack.OPTIONAL_STREAM_CODEC.encode(b, fluids.get(i));
+                //?} else {
+                /*
+                b.writeFluidStack(fluids.get(i));
+                *///?}
                 b.writeVarInt(fluidCapacity.get(i));
             }
         }
 
+        //? if >=1.21 {
         static InvGroup read(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        static InvGroup read(FriendlyByteBuf b) {
+        *///?}
             String kind = b.readUtf(16);
             int n = b.readVarInt();
             var items = new ArrayList<ItemStack>(n);
+            //? if >=1.21 {
             for (int i = 0; i < n; i++) items.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(b));
+            //?} else {
+            /*
+            for (int i = 0; i < n; i++) items.add(b.readItem());
+            *///?}
             int empty = b.readVarInt();
             int f = b.readVarInt();
             var fluids = new ArrayList<FluidStack>(f);
             var caps = new ArrayList<Integer>(f);
             for (int i = 0; i < f; i++) {
+                //? if >=1.21 {
                 fluids.add(FluidStack.OPTIONAL_STREAM_CODEC.decode(b));
+                //?} else {
+                /*
+                fluids.add(b.readFluidStack());
+                *///?}
                 caps.add(b.readVarInt());
             }
             return new InvGroup(kind, items, empty, fluids, caps);
@@ -140,7 +192,12 @@ public final class SnapshotData {
                     inventory, recipe, recipeId, false);
         }
 
+        //? if >=1.21 {
         void write(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        void write(FriendlyByteBuf b) {
+        *///?}
             b.writeBoolean(recipeId != null);
             if (recipeId != null) b.writeResourceLocation(recipeId);
             b.writeVarInt(inventory.size());
@@ -149,19 +206,40 @@ public final class SnapshotData {
             for (var g : recipe) g.write(b);
             b.writeBlockPos(pos);
             b.writeResourceLocation(dimension);
+            //? if >=1.21 {
             ItemStack.OPTIONAL_STREAM_CODEC.encode(b, icon);
             ComponentSerialization.STREAM_CODEC.encode(b, name);
+            //?} else {
+            /*
+            b.writeItem(icon);
+            b.writeComponent(name);
+            *///?}
             b.writeEnum(state);
             b.writeVarInt(progress);
             b.writeVarInt(maxProgress);
             b.writeBoolean(reason != null);
+            //? if >=1.21 {
             if (reason != null) ComponentSerialization.STREAM_CODEC.encode(b, reason);
+            //?} else {
+            /*
+            if (reason != null) b.writeComponent(reason);
+            *///?}
             b.writeEnum(target);
+            //? if >=1.21 {
             ItemStack.OPTIONAL_STREAM_CODEC.encode(b, busyWith);
+            //?} else {
+            /*
+            b.writeItem(busyWith);
+            *///?}
             b.writeBoolean(recipeCompatible);
         }
 
+        //? if >=1.21 {
         static MachineInfo read(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        static MachineInfo read(FriendlyByteBuf b) {
+        *///?}
             ResourceLocation rid = b.readBoolean() ? b.readResourceLocation() : null;
             int ng = b.readVarInt();
             var inv = new ArrayList<InvGroup>(ng);
@@ -169,9 +247,19 @@ public final class SnapshotData {
             int nr = b.readVarInt();
             var rec = new ArrayList<InvGroup>(nr);
             for (int i = 0; i < nr; i++) rec.add(InvGroup.read(b));
+            //? if >=1.21 {
             return new MachineInfo(b.readBlockPos(), b.readResourceLocation(), ItemStack.OPTIONAL_STREAM_CODEC.decode(b), ComponentSerialization.STREAM_CODEC.decode(b),
+            //?} else {
+            /*
+            return new MachineInfo(b.readBlockPos(), b.readResourceLocation(), b.readItem(), b.readComponent(),
+            *///?}
                     b.readEnum(MachineState.class), b.readVarInt(), b.readVarInt(),
+                    //? if >=1.21 {
                     b.readBoolean() ? ComponentSerialization.STREAM_CODEC.decode(b) : null, b.readEnum(Target.class), ItemStack.OPTIONAL_STREAM_CODEC.decode(b), inv, rec, rid, b.readBoolean());
+                    //?} else {
+                    /*
+                    b.readBoolean() ? b.readComponent() : null, b.readEnum(Target.class), b.readItem(), inv, rec, rid, b.readBoolean());
+                    *///?}
         }
 
         /** Machine reports progress (ticks, or a percentage when maxProgress is negative, e.g. AE2 assemblers). */
@@ -213,7 +301,12 @@ public final class SnapshotData {
                 List<MachineInfo> machines, @Nullable Component servedBy) {
             this(patternId, remainingRuns, inMachines, sinceOutputTicks, machines, servedBy, false);
         }
+        //? if >=1.21 {
         void write(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        void write(FriendlyByteBuf b) {
+        *///?}
             b.writeVarInt(id);
             b.writeVarLong(remainingRuns);
             b.writeVarLong(inMachines);
@@ -221,11 +314,21 @@ public final class SnapshotData {
             b.writeVarInt(machines.size());
             for (var m : machines) m.write(b);
             b.writeBoolean(servedBy != null);
+            //? if >=1.21 {
             if (servedBy != null) ComponentSerialization.STREAM_CODEC.encode(b, servedBy);
+            //?} else {
+            /*
+            if (servedBy != null) b.writeComponent(servedBy);
+            *///?}
             b.writeBoolean(unresolved);
         }
 
+        //? if >=1.21 {
         static PatternState read(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        static PatternState read(FriendlyByteBuf b) {
+        *///?}
             int id = b.readVarInt();
             long rr = b.readVarLong();
             long inf = b.readVarLong();
@@ -233,7 +336,12 @@ public final class SnapshotData {
             int n = b.readVarInt();
             var ms = new ArrayList<MachineInfo>(n);
             for (int i = 0; i < n; i++) ms.add(MachineInfo.read(b));
+            //? if >=1.21 {
             Component served = b.readBoolean() ? ComponentSerialization.STREAM_CODEC.decode(b) : null;
+            //?} else {
+            /*
+            Component served = b.readBoolean() ? b.readComponent() : null;
+            *///?}
             return new PatternState(id, rr, inf, since, ms, served, b.readBoolean());
         }
 
@@ -263,21 +371,36 @@ public final class SnapshotData {
     }
 
     public record KeyState(AEKey key, long stored, long active, long pending) {
+        //? if >=1.21 {
         void write(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        void write(FriendlyByteBuf b) {
+        *///?}
             AEKey.writeKey(b, key);
             b.writeVarLong(stored);
             b.writeVarLong(active);
             b.writeVarLong(pending);
         }
 
+        //? if >=1.21 {
         static KeyState read(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        static KeyState read(FriendlyByteBuf b) {
+        *///?}
             return new KeyState(AEKey.readKey(b), b.readVarLong(), b.readVarLong(), b.readVarLong());
         }
     }
 
     /** push: amount = number of pattern runs pushed, key = null. return: key/amount returned to the CPU. */
     public record Event(int patternId, boolean push, @Nullable AEKey key, long amount) {
+        //? if >=1.21 {
         void write(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        void write(FriendlyByteBuf b) {
+        *///?}
             b.writeVarInt(patternId + 1);
             b.writeBoolean(push);
             b.writeBoolean(key != null);
@@ -285,7 +408,12 @@ public final class SnapshotData {
             b.writeVarLong(amount);
         }
 
+        //? if >=1.21 {
         static Event read(RegistryFriendlyByteBuf b) {
+        //?} else {
+        /*
+        static Event read(FriendlyByteBuf b) {
+        *///?}
             int id = b.readVarInt() - 1;
             boolean push = b.readBoolean();
             AEKey key = b.readBoolean() ? AEKey.readKey(b) : null;
@@ -321,7 +449,12 @@ public final class SnapshotData {
     @Nullable
     public Finished finished;
 
+    //? if >=1.21 {
     public void write(RegistryFriendlyByteBuf b) {
+    //?} else {
+    /*
+    public void write(FriendlyByteBuf b) {
+    *///?}
         b.writeBoolean(hasJob);
         if (!hasJob) {
             b.writeByte(emptyReason);
@@ -336,8 +469,14 @@ public final class SnapshotData {
                 b.writeVarInt(finished.steps());
                 b.writeVarInt(finished.machines().size());
                 for (var m : finished.machines()) {
+                    //? if >=1.21 {
                     ItemStack.OPTIONAL_STREAM_CODEC.encode(b, m.icon());
                     ComponentSerialization.STREAM_CODEC.encode(b, m.name());
+                    //?} else {
+                    /*
+                    b.writeItem(m.icon());
+                    b.writeComponent(m.name());
+                    *///?}
                     b.writeBlockPos(m.pos());
                     b.writeResourceLocation(m.dimension());
                 }
@@ -363,7 +502,12 @@ public final class SnapshotData {
         for (var e : events) e.write(b);
     }
 
+    //? if >=1.21 {
     public static SnapshotData read(RegistryFriendlyByteBuf b) {
+    //?} else {
+    /*
+    public static SnapshotData read(FriendlyByteBuf b) {
+    *///?}
         var d = new SnapshotData();
         d.hasJob = b.readBoolean();
         if (!d.hasJob) {
@@ -376,7 +520,12 @@ public final class SnapshotData {
                 int age = b.readVarInt(), steps = b.readVarInt(), n = b.readVarInt();
                 var ms = new ArrayList<UsedMachine>(n);
                 for (int i = 0; i < n; i++) {
+                    //? if >=1.21 {
                     ms.add(new UsedMachine(ItemStack.OPTIONAL_STREAM_CODEC.decode(b), ComponentSerialization.STREAM_CODEC.decode(b), b.readBlockPos(), b.readResourceLocation()));
+                    //?} else {
+                    /*
+                    ms.add(new UsedMachine(b.readItem(), b.readComponent(), b.readBlockPos(), b.readResourceLocation()));
+                    *///?}
                 }
                 d.finished = new Finished(id, ok, out, rem, el, age, steps, ms);
             }
@@ -402,12 +551,22 @@ public final class SnapshotData {
         return d;
     }
 
+    //? if >=1.21 {
     static void writeStacks(RegistryFriendlyByteBuf b, List<GenericStack> list) {
+    //?} else {
+    /*
+    static void writeStacks(FriendlyByteBuf b, List<GenericStack> list) {
+    *///?}
         b.writeVarInt(list.size());
         for (var s : list) GenericStack.writeBuffer(s, b);
     }
 
+    //? if >=1.21 {
     static List<GenericStack> readStacks(RegistryFriendlyByteBuf b) {
+    //?} else {
+    /*
+    static List<GenericStack> readStacks(FriendlyByteBuf b) {
+    *///?}
         int n = b.readVarInt();
         var l = new ArrayList<GenericStack>(n);
         for (int i = 0; i < n; i++) {

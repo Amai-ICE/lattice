@@ -1,0 +1,9 @@
+{
+  "mappings": {
+    "dev/ae2lattice/mixin/AbstractFurnaceAccessor": {
+      "litTime": "Lnet/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity;f_58316_:I",
+      "cookingProgress": "Lnet/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity;f_58318_:I",
+      "cookingTotalTime": "Lnet/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity;f_58319_:I"
+    }
+  }
+}

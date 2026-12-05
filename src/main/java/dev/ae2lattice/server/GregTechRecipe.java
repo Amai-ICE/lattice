@@ -11,8 +11,10 @@ import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import net.minecraft.world.item.crafting.Ingredient;
+//? if >=1.21 {
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+//?}
 import org.jetbrains.annotations.Nullable;
 
 /** Read-only comparison of an accepted AE2 push with a GregTech recipe. */
@@ -132,6 +134,7 @@ record GregTechRecipe(@Nullable Definition original, @Nullable Definition execut
 
     @Nullable
     private static IngredientAmount<AEKey> ingredient(Object entry, boolean input) {
+        //? if >=1.21 {
         var content = GregTechIngredient.read(Reflect.member(entry, "content"));
         var chance = Reflect.member(entry, "chance");
         if (!(chance instanceof Integer probability)) return null;
@@ -147,5 +150,9 @@ record GregTechRecipe(@Nullable Definition original, @Nullable Definition execut
                     consumed);
             case null, default -> null;
         };
+        //?} else {
+        /*
+        return null;
+        *///?}
     }
 }

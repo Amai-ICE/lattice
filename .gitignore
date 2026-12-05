@@ -35,3 +35,6 @@ cf-response.txt
 
 # Version-scoped development logs
 /versions/*/logs/
+
+# Forge launcher logs
+/platforms/forge/logs/

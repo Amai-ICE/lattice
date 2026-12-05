@@ -36,12 +36,23 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
+//? if >=1.21 {
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.bus.api.SubscribeEvent;
+//?} else {
+/*
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+*///?}
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
 import com.mojang.blaze3d.systems.RenderSystem;
+//? if >=1.21 {
 import net.neoforged.bus.api.EventPriority;
+//?} else {
+/*
+import net.minecraftforge.eventbus.api.EventPriority;
+*///?}
 
 /**
  * Draws the Lattice tree on top of AE2's crafting status screen. AE2's screen stays open underneath,
@@ -943,10 +954,20 @@ public final class TreeOverlay {
         g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xFF8B8B8B);
     }
 
+    //? if >=1.21 {
     private static void tank(GuiGraphics g, Font font, int x, int y, net.neoforged.neoforge.fluids.FluidStack fluid, int cap) {
+    //?} else {
+    /*
+    private static void tank(GuiGraphics g, Font font, int x, int y, net.minecraftforge.fluids.FluidStack fluid, int cap) {
+    *///?}
         g.fill(x, y, x + SLOT, y + SLOT, 0xFF555555);
         g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xFF222222);
+        //? if >=1.21 {
         int color = net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(fluid.getFluid())
+        //?} else {
+        /*
+        int color = net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions.of(fluid.getFluid())
+        *///?}
                 .getTintColor(fluid) | 0xFF000000;
         float frac = cap > 0 ? Math.min(1f, fluid.getAmount() / (float) cap) : 1f;
         int fh = Math.max(1, (int) ((SLOT - 2) * frac));
@@ -1110,17 +1131,38 @@ public final class TreeOverlay {
         String storage = cpu.storage() % 1024 == 0 && kb > 0
                 ? (kb >= 1024 && kb % 1024 == 0 ? label("units.mega", kb / 1024) : label("units.kilo_binary", kb))
                 : String.valueOf(cpu.storage());
+        //? if >=1.21 {
         out.add(text("cpu.storage", Component.literal(storage).withColor(num)).withStyle(ChatFormatting.GRAY));
+        //?} else {
+        /*
+        out.add(text("cpu.storage", Component.literal(storage).withStyle(style -> style.withColor(num))).withStyle(ChatFormatting.GRAY));
+        *///?}
         if (cpu.coProcessors() > 0) {
+            //? if >=1.21 {
             out.add(text("cpu.coprocessors", Component.literal(String.valueOf(cpu.coProcessors())).withColor(num))
+            //?} else {
+            /*
+            out.add(text("cpu.coprocessors", Component.literal(String.valueOf(cpu.coProcessors())).withStyle(style -> style.withColor(num)))
+            *///?}
                     .withStyle(ChatFormatting.GRAY));
         }
         var job = cpu.currentJob();
         if (job != null) {
+            //? if >=1.21 {
             out.add(text("cpu.crafting", Component.literal(fmt(job.what(), job.amount())).withColor(num),
+            //?} else {
+            /*
+            out.add(text("cpu.crafting", Component.literal(fmt(job.what(), job.amount())).withStyle(style -> style.withColor(num)),
+            *///?}
                     job.what().getDisplayName()).withStyle(ChatFormatting.GRAY));
+            //? if >=1.21 {
             out.add(text("cpu.crafted", text("units.percent", String.format("%.2f", cpu.progress() * 100)).withColor(bad),
                     Component.literal(shortDuration(TimeUnit.NANOSECONDS.toMillis(cpu.elapsedTimeNanos()))).withColor(num))
+            //?} else {
+            /*
+            out.add(text("cpu.crafted", text("units.percent", String.format("%.2f", cpu.progress() * 100)).withStyle(style -> style.withColor(bad)),
+                    Component.literal(shortDuration(TimeUnit.NANOSECONDS.toMillis(cpu.elapsedTimeNanos()))).withStyle(style -> style.withColor(num)))
+            *///?}
                     .withStyle(ChatFormatting.GRAY));
         }
         return out;
@@ -1135,11 +1177,21 @@ public final class TreeOverlay {
 
     // ---- AE2's own CPU list, drawn exactly like appeng.client.gui.widgets.CPUSelectionList
     private static final net.minecraft.resources.ResourceLocation AE_STATES =
+            //? if >=1.21 {
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/states.png");
+            //?} else {
+            /*
+            new net.minecraft.resources.ResourceLocation("ae2", "textures/guis/states.png");
+            *///?}
     private static final net.minecraft.resources.ResourceLocation SCROLLER =
+            //? if >=1.21 {
             net.minecraft.resources.ResourceLocation.withDefaultNamespace("container/creative_inventory/scroller");
     private static final net.minecraft.resources.ResourceLocation SCROLLER_DISABLED =
             net.minecraft.resources.ResourceLocation.withDefaultNamespace("container/creative_inventory/scroller_disabled");
+            //?} else {
+            /*
+            new net.minecraft.resources.ResourceLocation("textures/gui/container/creative_inventory/tabs.png");
+            *///?}
     private static final int CPU_ROWS = 6, AE_TEXT = 0xFF404040, AE_SELECTED = 0x00B4D8;
     private static int cpuScroll;
     private static int cpuListX, cpuListY, cpuListW, cpuListH;
@@ -1171,7 +1223,12 @@ public final class TreeOverlay {
         cpuScroll = Math.max(0, Math.min(cpuScroll, hidden));
         int trackH = ry1 - ry0;
         int handleY = ry0 + (hidden == 0 ? 0 : (int) ((trackH - 15) * (cpuScroll / (float) hidden)));
+        //? if >=1.21 {
         g.blitSprite(hidden == 0 ? SCROLLER_DISABLED : SCROLLER, tx0, handleY, 12, 15);
+        //?} else {
+        /*
+        g.blit(SCROLLER, tx0, handleY, hidden == 0 ? 244 : 232, 0, 12, 15);
+        *///?}
 
         int x = rx0 + 1, y = ry0;
         int selected = sm.getSelectedCpuSerial();
@@ -1344,7 +1401,12 @@ public final class TreeOverlay {
     public static void onMouseScrolled(ScreenEvent.MouseScrolled.Pre e) {
         if (!active(e.getScreen())) return;
         e.setCanceled(true);
+        //? if >=1.21 {
         double delta = e.getScrollDeltaY();
+        //?} else {
+        /*
+        double delta = e.getScrollDelta();
+        *///?}
         if (delta == 0) return;
         double mx = e.getMouseX(), my = e.getMouseY();
         if (overCpuList(mx, my)) {
@@ -1452,12 +1514,22 @@ public final class TreeOverlay {
     }
 
     private static final net.minecraft.resources.ResourceLocation BUTTON =
+            //? if >=1.21 {
             net.minecraft.resources.ResourceLocation.withDefaultNamespace("widget/button");
     private static final net.minecraft.resources.ResourceLocation BUTTON_HIGHLIGHTED =
             net.minecraft.resources.ResourceLocation.withDefaultNamespace("widget/button_highlighted");
+            //?} else {
+            /*
+            new net.minecraft.resources.ResourceLocation("textures/gui/widgets.png");
+            *///?}
 
     private static final net.minecraft.resources.ResourceLocation AE_CPU_SELECTOR =
+            //? if >=1.21 {
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/cpu_selector.png");
+            //?} else {
+            /*
+            new net.minecraft.resources.ResourceLocation("ae2", "textures/guis/cpu_selector.png");
+            *///?}
 
     /** AE2's crafting CPU list button (cpu_selector.png 100,0 67x22), stretched and tinted like AE2 does. */
     private static void aeCpuButton(GuiGraphics g, int x, int y, int w, int h, int rgb) {
@@ -1465,7 +1537,12 @@ public final class TreeOverlay {
     }
 
     private static void mcButton(GuiGraphics g, int x, int y, int w, int h, boolean highlighted) {
+        //? if >=1.21 {
         g.blitSprite(highlighted ? BUTTON_HIGHLIGHTED : BUTTON, x, y, w, h);
+        //?} else {
+        /*
+        g.blitNineSliced(BUTTON, x, y, w, h, 4, 200, 20, 0, highlighted ? 86 : 66);
+        *///?}
     }
 
     private static int legend(GuiGraphics g, Font font, int x, int y, int color, String label) {

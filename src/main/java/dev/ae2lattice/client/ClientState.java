@@ -5,9 +5,11 @@ import dev.ae2lattice.net.LatticeNetwork;
 import dev.ae2lattice.net.SnapshotData;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+//? if >=1.21 {
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
+//?}
 
 public final class ClientState {
     public static final TreeModel MODEL = new TreeModel();
@@ -22,10 +24,12 @@ public final class ClientState {
     static SnapshotData.Finished lastFinished;
     private static String lastLogged = "";
 
+    //? if >=1.21 {
     public static void handleSnapshot(LatticeNetwork.SnapshotPacket packet, IPayloadContext context) {
         accept(packet.data());
     }
 
+    //?}
     public static void accept(SnapshotData data) {
         long now = Util.getMillis();
         receivedSinceSubscribe = true;
@@ -39,9 +43,14 @@ public final class ClientState {
 
     public static boolean serverHasLattice() {
         var conn = Minecraft.getInstance().getConnection();
+        //? if >=1.21 {
         return conn != null
                 && NetworkRegistry.hasChannel(conn, LatticeNetwork.SubscribePacket.TYPE.id())
                 && NetworkRegistry.hasChannel(conn, LatticeNetwork.SnapshotPacket.TYPE.id());
+        //?} else {
+        /*
+        return conn != null && LatticeNetwork.isRemotePresent(conn.getConnection());
+        *///?}
     }
 
     public static void setSubscribed(boolean on) {
@@ -56,7 +65,12 @@ public final class ClientState {
             log("subscribing");
         }
         if (on || subscribed) {
+            //? if >=1.21 {
             PacketDistributor.sendToServer(new LatticeNetwork.SubscribePacket(on));
+            //?} else {
+            /*
+            LatticeNetwork.subscribe(on);
+            *///?}
         }
         subscribed = on;
         if (!on) {
@@ -70,7 +84,12 @@ public final class ClientState {
         if (!subscribed || !serverHasLattice()) return;
         receivedSinceSubscribe = false;
         subscribedAtMs = Util.getMillis();
+        //? if >=1.21 {
         PacketDistributor.sendToServer(new LatticeNetwork.SubscribePacket(true));
+        //?} else {
+        /*
+        LatticeNetwork.subscribe(true);
+        *///?}
     }
 
     private static void log(String state) {

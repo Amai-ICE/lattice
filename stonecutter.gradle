@@ -4,23 +4,53 @@ plugins {
 
 stonecutter.active '1.21.1'
 
+def forgeDirectory = layout.projectDirectory.dir('platforms/forge')
+def forgeWrapper = System.getProperty('os.name').startsWith('Windows')
+        ? ['cmd', '/c', 'gradlew.bat'] : ['bash', 'gradlew']
+def forgeJavaHome = providers.environmentVariable('FORGE_JAVA_HOME')
+        .orElse(providers.environmentVariable('JAVA_HOME_17_X64'))
+
+[
+        buildForge1201: 'build',
+        checkForge1201: 'test runGameTestServer',
+        runForge1201Client: 'runClient',
+        runForge1201Server: 'runServer'
+].each { taskName, childTasks ->
+    tasks.register(taskName, Exec) {
+        group = 'forge'
+        dependsOn ':1.20.1:exportSources'
+        if (taskName == 'checkForge1201') dependsOn ':1.20.1:exportGameTestSources'
+        workingDir forgeDirectory
+        commandLine forgeWrapper + ['--no-daemon'] + childTasks.tokenize()
+        if (forgeJavaHome.present) environment 'JAVA_HOME', forgeJavaHome.get()
+        if (gradle.startParameter.offline) args '--offline'
+        if (providers.gradleProperty('mod_version').present) {
+            args "-Pmod_version=${providers.gradleProperty('mod_version').get()}"
+        }
+    }
+}
+
 tasks.register('buildAll') {
     group = 'build'
     description = 'Builds every supported Minecraft target.'
-    dependsOn ':1.21.1:build'
+    dependsOn ':1.21.1:build', 'buildForge1201'
 }
 
 tasks.register('checkAll') {
     group = 'verification'
     description = 'Runs unit tests and dedicated-server GameTests for every supported target.'
-    dependsOn ':1.21.1:check', ':1.21.1:runCraftingGameTest'
+    dependsOn ':1.21.1:check', ':1.21.1:runCraftingGameTest', 'checkForge1201'
 }
 
 tasks.register('collectReleaseArtifacts', Sync) {
     group = 'build'
     description = 'Collects release JARs locally.'
-    dependsOn ':1.21.1:jar'
+    dependsOn ':1.21.1:jar', 'buildForge1201'
     from project(':1.21.1').layout.buildDirectory.dir('libs')
-    include 'ae2lattice-mc1.21.1-neoforge-*.jar'
+    from forgeDirectory.dir('build/libs')
+    include 'ae2lattice-mc*-*.jar'
+    exclude '*-slim.jar'
     into layout.buildDirectory.dir('release-artifacts')
 }
+
+tasks.named('checkForge1201') { mustRunAfter 'buildForge1201' }

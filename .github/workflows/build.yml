@@ -13,11 +13,13 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: |
+            17
+            21
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew buildAll checkAll --no-daemon
+      - run: chmod +x gradlew && ./gradlew buildAll checkAll collectReleaseArtifacts --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: lattice-jar
-          path: versions/*/build/libs/*.jar
+          path: build/release-artifacts/*.jar
           if-no-files-found: error

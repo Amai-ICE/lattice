@@ -2,8 +2,18 @@ plugins {
     id 'java'
 }
 
+sourceSets { gameTest }
+
 tasks.register('exportSources', Sync) {
     description = 'Exports the inactive Minecraft 1.20.1 sources for the Forge build.'
-    from sourceSets.main.java
+    from(sourceSets.main.java) {
+        exclude 'dev/ae2lattice/net/LatticeNetwork.java'
+        exclude 'dev/ae2lattice/server/GregTechIngredient.java'
+    }
     into layout.buildDirectory.dir('forge-sources')
+}
+
+tasks.register('exportGameTestSources', Sync) {
+    from sourceSets.gameTest.java
+    into layout.buildDirectory.dir('forge-gametest-sources')
 }

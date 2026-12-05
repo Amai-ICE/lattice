@@ -42,7 +42,7 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew build -Pmod_version="$VERSION" --no-daemon
+          ./gradlew :1.21.1:build -Pmod_version="$VERSION" --no-daemon
           JAR="versions/1.21.1/build/libs/ae2lattice-mc1.21.1-neoforge-$VERSION.jar"
           test -f "$JAR"
           echo "JAR=$JAR" >> "$GITHUB_ENV"
@@ -55,7 +55,7 @@ jobs:
       - name: Modrinth
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-        run: ./gradlew modrinth -Pmod_version="$VERSION" --no-daemon
+        run: ./gradlew :1.21.1:modrinth -Pmod_version="$VERSION" --no-daemon
 
       - name: CurseForge
         env:

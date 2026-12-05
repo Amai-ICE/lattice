@@ -5,12 +5,45 @@ plugins {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    gameTestImplementation.extendsFrom implementation
+    gameTestCompileOnly.extendsFrom compileOnly
+}
+
 minecraft {
     mappings channel: 'official', version: '1.20.1'
+    runs {
+        configureEach {
+            workingDirectory project.file("run/${name}")
+            arg '-mixin.config=ae2lattice.mixins.json'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', layout.buildDirectory.file('createSrgToMcp/output.srg').get().asFile.absolutePath
+            mods {
+                ae2lattice { source sourceSets.main }
+            }
+        }
+        client {}
+        server { args '--nogui' }
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', 'ae2lattice'
+            mods.ae2lattice.source sourceSets.gameTest
+        }
+    }
 }
 
 repositories {
     mavenCentral()
+    maven {
+        url = 'https://maven.terraformersmc.com/releases/'
+        content { includeGroup 'dev.emi' }
+    }
     maven {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
@@ -21,6 +54,15 @@ dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.4.10'
     // Modrinth version ID for the Forge release of AE2 15.4.12.
     implementation fg.deobf('maven.modrinth:ae2:QRpVsqDI')
+    runtimeOnly fg.deobf('maven.modrinth:guideme:UD2nQxJx')
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+    compileOnly 'dev.emi:emi-forge:1.1.24+1.20.1:api'
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.5.3'
+    implementation 'io.github.llamalad7:mixinextras-forge:0.5.3'
+    jarJar('io.github.llamalad7:mixinextras-forge:0.5.3') {
+        jarJar.ranged(it, '[0.5.3,0.6)')
+    }
 }
 
 tasks.register('verifyPortClasspath') {
@@ -29,4 +71,66 @@ tasks.register('verifyPortClasspath') {
     doLast {
         configurations.compileClasspath.files.each { logger.info(it.name) }
     }
+}
+
+def repositoryRoot = layout.projectDirectory.dir('../..')
+def preparedSources = repositoryRoot.dir('versions/1.20.1/build/forge-sources')
+sourceSets.main.java.srcDir(preparedSources)
+sourceSets.test.java.srcDir(repositoryRoot.dir('src/test/java'))
+tasks.named('test', Test) { useJUnitPlatform() }
+sourceSets.gameTest.java.srcDir(repositoryRoot.dir('versions/1.20.1/build/forge-gametest-sources'))
+tasks.named('processGameTestResources', ProcessResources) {
+    from(repositoryRoot.dir('src/gameTest/resources/data/ae2lattice/structure')) {
+        into 'data/ae2lattice/structures'
+    }
+}
+
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    dependsOn tasks.named('gameTestClasses')
+    doFirst {
+        if (!sourceSets.gameTest.java.files.any { it.name == 'CraftingReturnsGameTest.java' }) {
+            throw new GradleException('Run ./gradlew :1.20.1:exportGameTestSources from the repository root.')
+        }
+    }
+    doLast {
+        def gameTestLog = file('run/gameTestServer/logs/latest.log')
+        if (!gameTestLog.isFile() || !(gameTestLog.text =~ /All [1-9][0-9]* required tests passed/)) {
+            throw new GradleException("Forge GameTest success was not reported. See ${gameTestLog}.")
+        }
+    }
+}
+
+def releaseProperties = new Properties()
+repositoryRoot.file('gradle.properties').asFile.withInputStream { releaseProperties.load(it) }
+version = providers.gradleProperty('mod_version').orElse(releaseProperties.getProperty('mod_version')).get()
+group = 'dev.ae2lattice'
+base.archivesName = "ae2lattice-mc1.20.1-forge"
+
+tasks.named('compileJava', JavaCompile) {
+    options.encoding = 'UTF-8'
+    doFirst {
+        if (!preparedSources.file('dev/ae2lattice/Lattice.java').asFile.exists()) {
+            throw new GradleException('Run ./gradlew :1.20.1:exportSources from the repository root.')
+        }
+    }
+}
+
+tasks.named('processResources', ProcessResources) {
+    from(repositoryRoot.dir('src/main/resources')) {
+        include 'assets/**', 'lattice_logo.png'
+    }
+    inputs.property('mod_version', version)
+    filesMatching('META-INF/mods.toml') { expand(mod_version: version) }
+}
+
+tasks.withType(Jar).configureEach {
+    manifest.attributes('MixinConfigs': 'ae2lattice.mixins.json')
+}
+
+jarJar.enable()
+tasks.named('jarJar') {
+    archiveClassifier.set('')
+}
+tasks.named('jar') {
+    archiveClassifier.set('slim')
 }

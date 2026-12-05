@@ -31,8 +31,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+//? if >=1.21 {
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+//?} else {
+/*
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+*///?}
 
 @GameTestHolder("ae2lattice")
 @PrefixGameTestTemplate(false)
@@ -103,10 +109,16 @@ public class CraftingReturnsGameTest {
             stock.setStack(0, new GenericStack(raw, 2));
             grid.getStorageService().addGlobalStorageProvider(mounts -> mounts.mount(stock));
             var output = new GenericStack(iron, 10);
+            //? if >=1.21 {
             var encoded = PatternDetailsHelper.encodeProcessingPattern(List.of(new GenericStack(raw, 1)),
                     List.of(output, new GenericStack(slag, 1)));
+            //?} else {
+            /*
+            var encoded = PatternDetailsHelper.encodeProcessingPattern(new GenericStack[]{new GenericStack(raw, 1)},
+                    new GenericStack[]{output, new GenericStack(slag, 1)});
+            *///?}
             firstProvider.getPatternInv().setItemDirect(0, encoded.copy());
-            var pattern = firstProvider.getAvailablePatterns().getFirst();
+            var pattern = firstProvider.getAvailablePatterns().get(0);
             var ingredients = new KeyCounter();
             ingredients.add(raw, 1);
             var plan = new CraftingPlan(output, 1, false, false, ingredients,

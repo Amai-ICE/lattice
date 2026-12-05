@@ -15,7 +15,12 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+//? if >=1.21 {
 import net.neoforged.neoforge.capabilities.Capabilities;
+//?} else {
+/*
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+*///?}
 
 /**
  * Figures out which block in the world a crafting provider is actually feeding.
@@ -71,8 +76,14 @@ public final class MachineResolver {
                         out.addAll(viaSubnet);
                         continue;
                     }
+                    //? if >=1.21 {
                     boolean accepts = level.getCapability(Capabilities.ItemHandler.BLOCK, adj, side) != null
                             || level.getCapability(Capabilities.FluidHandler.BLOCK, adj, side) != null;
+                    //?} else {
+                    /*
+                    boolean accepts = abe.getCapability(ForgeCapabilities.ITEM_HANDLER, side).isPresent()
+                            || abe.getCapability(ForgeCapabilities.FLUID_HANDLER, side).isPresent();
+                    *///?}
                     if (!accepts && !(includeDirectControllers && GregTech.isController(GregTech.machine(abe)))) {
                         continue;
                     }

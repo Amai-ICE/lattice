@@ -8,7 +8,12 @@ import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.resources.ResourceLocation;
+//? if >=1.21 {
 import net.neoforged.fml.ModList;
+//?} else {
+/*
+import net.minecraftforge.fml.ModList;
+*///?}
 
 /**
  * Draws a recipe the way EMI does when you hover it (the box with inputs -> output, duration, EU).

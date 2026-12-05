@@ -16,10 +16,18 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+//? if >=1.21 {
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
+//?} else {
+/*
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.items.IItemHandler;
+*///?}
 
 /**
  * Reads what's in a machine's slots and tanks. READ-ONLY: only getStackInSlot / getFluidInTank, never extract.
@@ -155,12 +163,27 @@ final class InventoryReader {
                 var pos = endpoint.endpoint().pos();
                 if (pos.equals(controllerPos) || !level.isLoaded(pos)
                         || !endpoint.endpoint().dim().equals(level.dimension())) continue;
+                //? if <1.21 {
+                /*
+                var endpointEntity = level.getBlockEntity(pos);
+                if (endpointEntity == null) continue;
+                *///?}
                 if (items.isEmpty()) {
+                    //? if >=1.21 {
                     var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, endpoint.face());
+                    //?} else {
+                    /*
+                    var handler = endpointEntity.getCapability(ForgeCapabilities.ITEM_HANDLER, endpoint.face()).orElse(null);
+                    *///?}
                     if (handler != null) fallback.items(handler);
                 }
                 if (fluids.isEmpty()) {
+                    //? if >=1.21 {
                     var handler = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, endpoint.face());
+                    //?} else {
+                    /*
+                    var handler = endpointEntity.getCapability(ForgeCapabilities.FLUID_HANDLER, endpoint.face()).orElse(null);
+                    *///?}
                     if (handler != null) fallback.fluids(handler);
                 }
                 if (!fallback.isEmpty()) break;
@@ -203,9 +226,15 @@ final class InventoryReader {
         var b = new Builder("slots");
         var level = be.getLevel();
         if (level != null) {
+            //? if >=1.21 {
             var pos = be.getBlockPos();
             var items = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
             var fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, null);
+            //?} else {
+            /*
+            var items = be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
+            var fluids = be.getCapability(ForgeCapabilities.FLUID_HANDLER, null).orElse(null);
+            *///?}
             if (items != null) b.items(items);
             if (fluids != null) b.fluids(fluids);
         }

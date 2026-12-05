@@ -3,12 +3,24 @@ package dev.ae2lattice;
 import com.mojang.logging.LogUtils;
 import dev.ae2lattice.net.LatticeNetwork;
 import dev.ae2lattice.server.ServerHooks;
+//? if >=1.21 {
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+//?} else {
+/*
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+*///?}
 import org.slf4j.Logger;
 
 @Mod(Lattice.MOD_ID)
@@ -16,11 +28,26 @@ public class Lattice {
     public static final String MOD_ID = "ae2lattice";
     public static final Logger LOG = LogUtils.getLogger();
 
+    //? if >=1.21 {
     public Lattice(IEventBus modBus, ModContainer container) {
+    //?} else {
+    /*
+    public Lattice(FMLJavaModLoadingContext container) {
+        IEventBus modBus = container.getModEventBus();
+    *///?}
         container.registerConfig(ModConfig.Type.CLIENT, LatticeConfig.CLIENT_SPEC);
         container.registerConfig(ModConfig.Type.SERVER, LatticeConfig.SERVER_SPEC);
+        //? if >=1.21 {
         modBus.addListener(LatticeNetwork::register);
         NeoForge.EVENT_BUS.register(ServerHooks.class);
+        //?} else {
+        /*
+        LatticeNetwork.register();
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            dev.ae2lattice.client.ClientInit.register(modBus);
+        }
+        MinecraftForge.EVENT_BUS.register(ServerHooks.class);
+        *///?}
         modBus.addListener(this::commonSetup);
     }
 

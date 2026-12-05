@@ -15,8 +15,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+//? if >=1.21 {
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+//?} else {
+/*
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+*///?}
 
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -30,7 +36,12 @@ import java.util.Random;
  */
 public final class LatticeBench {
     /** -Dae2lattice.bench=true, or a one-shot marker file config/ae2lattice-bench (deleted when the bench starts). */
+    //? if >=1.21 {
     private static final java.nio.file.Path MARKER = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("ae2lattice-bench");
+    //?} else {
+    /*
+    private static final java.nio.file.Path MARKER = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("ae2lattice-bench");
+    *///?}
     public static final boolean ENABLED = Boolean.getBoolean("ae2lattice.bench") || Files.exists(MARKER);
 
     private static boolean started;
@@ -38,7 +49,13 @@ public final class LatticeBench {
 
     public static void init() {
         if (!ENABLED) return;
+        //? if >=1.21 {
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+        //?} else {
+        /*
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
+            if (e.phase != TickEvent.Phase.END) return;
+        *///?}
             if (started) return;
             var mc = Minecraft.getInstance();
             if (mc.getOverlay() != null) return;                     // still loading

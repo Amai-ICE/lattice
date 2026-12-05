@@ -17,8 +17,6 @@ rootProject.name = 'lattice'
 
 stonecutter.create(rootProject) { tree ->
     tree.version('1.21.1')
-    if (providers.gradleProperty('prepareForge1201').isPresent()) {
-        tree.version('1.20.1').buildscript('forge-sources.gradle')
-    }
+    tree.version('1.20.1').buildscript('forge-sources.gradle')
     tree.vcsVersion.set('1.21.1')
 }
