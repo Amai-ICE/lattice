@@ -58,7 +58,12 @@ public class Lattice {
                 "appeng.crafting.execution.ExecutingCraftingJob",
                 "appeng.crafting.execution.ExecutingCraftingJob$TaskProgress",
                 "appeng.menu.me.crafting.CraftingCPUMenu",
+                //? if >=1.20 {
                 "appeng.helpers.patternprovider.PatternProviderLogic",
+                //?} else {
+                /*
+                "appeng.helpers.iface.PatternProviderLogic",
+                *///?}
                 "appeng.me.service.CraftingService",
         };
         int ok = 0;

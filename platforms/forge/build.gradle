@@ -3,6 +3,18 @@ plugins {
     id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
+def target = providers.gradleProperty('minecraftTarget').orElse('1.20.1').get()
+def targets = [
+        '1.20.1': [forge: '47.4.10', loader: 47, minecraftMax: '1.20.2', ae2: 'QRpVsqDI',
+                   ae2Min: '15.4.12', ae2Max: '15.4.13', emi: '1.1.24+1.20.1', pack: 15],
+        '1.19.2': [forge: '43.5.0', loader: 43, minecraftMax: '1.19.3', ae2: 'U8JDlAX0',
+                   ae2Min: '12.9.12', ae2Max: '12.9.13', emi: '1.1.24+1.19.2', pack: 9]
+]
+def pins = targets[target]
+if (pins == null) throw new GradleException("Unsupported Forge build target ${target}")
+if (target != '1.20.1') layout.buildDirectory.set(layout.projectDirectory.dir("build/${target}"))
+def targetRunDirectory = target == '1.20.1' ? 'run' : "run/${target}"
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 sourceSets {
@@ -18,10 +30,10 @@ configurations {
 }
 
 minecraft {
-    mappings channel: 'official', version: '1.20.1'
+    mappings channel: 'official', version: target
     runs {
         configureEach {
-            workingDirectory project.file("run/${name}")
+            workingDirectory project.file("${targetRunDirectory}/${name}")
             arg '-mixin.config=ae2lattice.mixins.json'
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', layout.buildDirectory.file('createSrgToMcp/output.srg').get().asFile.absolutePath
@@ -51,16 +63,17 @@ repositories {
 }
 
 dependencies {
-    minecraft 'net.minecraftforge:forge:1.20.1-47.4.10'
-    // Modrinth version ID for the Forge release of AE2 15.4.12.
-    implementation fg.deobf('maven.modrinth:ae2:QRpVsqDI')
-    runtimeOnly fg.deobf('maven.modrinth:guideme:UD2nQxJx')
-    if (providers.gradleProperty('forgeGregTech').isPresent()) {
-        runtimeOnly fg.deobf('maven.modrinth:gregtechceu-modern:yLwvjuvy')
+    minecraft "net.minecraftforge:forge:${target}-${pins.forge}"
+    implementation fg.deobf("maven.modrinth:ae2:${pins.ae2}")
+    if (target == '1.20.1') {
+        runtimeOnly fg.deobf('maven.modrinth:guideme:UD2nQxJx')
+        if (providers.gradleProperty('forgeGregTech').isPresent()) {
+            runtimeOnly fg.deobf('maven.modrinth:gregtechceu-modern:yLwvjuvy')
+        }
     }
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
-    compileOnly 'dev.emi:emi-forge:1.1.24+1.20.1:api'
+    compileOnly "dev.emi:emi-forge:${pins.emi}:api"
     compileOnly 'io.github.llamalad7:mixinextras-common:0.5.3'
     implementation 'io.github.llamalad7:mixinextras-forge:0.5.3'
     jarJar('io.github.llamalad7:mixinextras-forge:0.5.3') {
@@ -77,11 +90,12 @@ tasks.register('verifyPortClasspath') {
 }
 
 def repositoryRoot = layout.projectDirectory.dir('../..')
-def preparedSources = repositoryRoot.dir('versions/1.20.1/build/forge-sources')
+def preparedSources = repositoryRoot.dir("versions/${target}/build/forge-sources")
 sourceSets.main.java.srcDir(preparedSources)
+if (target != '1.20.1') sourceSets.main.java.srcDir('src/pre120/java')
 sourceSets.test.java.srcDir(repositoryRoot.dir('src/test/java'))
 tasks.named('test', Test) { useJUnitPlatform() }
-sourceSets.gameTest.java.srcDir(repositoryRoot.dir('versions/1.20.1/build/forge-gametest-sources'))
+sourceSets.gameTest.java.srcDir(repositoryRoot.dir("versions/${target}/build/forge-gametest-sources"))
 tasks.named('processGameTestResources', ProcessResources) {
     from(repositoryRoot.dir('src/gameTest/resources/data/ae2lattice/structure')) {
         into 'data/ae2lattice/structures'
@@ -92,11 +106,11 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     dependsOn tasks.named('gameTestClasses')
     doFirst {
         if (!sourceSets.gameTest.java.files.any { it.name == 'CraftingReturnsGameTest.java' }) {
-            throw new GradleException('Run ./gradlew :1.20.1:exportGameTestSources from the repository root.')
+            throw new GradleException("Run ./gradlew :${target}:exportGameTestSources from the repository root.")
         }
     }
     doLast {
-        def gameTestLog = file('run/gameTestServer/logs/latest.log')
+        def gameTestLog = file("${targetRunDirectory}/gameTestServer/logs/latest.log")
         if (!gameTestLog.isFile() || !(gameTestLog.text =~ /All [1-9][0-9]* required tests passed/)) {
             throw new GradleException("Forge GameTest success was not reported. See ${gameTestLog}.")
         }
@@ -107,13 +121,13 @@ def releaseProperties = new Properties()
 repositoryRoot.file('gradle.properties').asFile.withInputStream { releaseProperties.load(it) }
 version = providers.gradleProperty('mod_version').orElse(releaseProperties.getProperty('mod_version')).get()
 group = 'dev.ae2lattice'
-base.archivesName = "ae2lattice-mc1.20.1-forge"
+base.archivesName = "ae2lattice-mc${target}-forge"
 
 tasks.named('compileJava', JavaCompile) {
     options.encoding = 'UTF-8'
     doFirst {
         if (!preparedSources.file('dev/ae2lattice/Lattice.java').asFile.exists()) {
-            throw new GradleException('Run ./gradlew :1.20.1:exportSources from the repository root.')
+            throw new GradleException("Run ./gradlew :${target}:exportSources from the repository root.")
         }
     }
 }
@@ -122,8 +136,10 @@ tasks.named('processResources', ProcessResources) {
     from(repositoryRoot.dir('src/main/resources')) {
         include 'assets/**', 'lattice_logo.png'
     }
-    inputs.property('mod_version', version)
-    filesMatching('META-INF/mods.toml') { expand(mod_version: version) }
+    def metadata = [mod_version: version, forge: pins.forge, loader: pins.loader, mc: target,
+                    mcMax: pins.minecraftMax, ae2: pins.ae2Min, ae2Max: pins.ae2Max, pack: pins.pack]
+    inputs.properties(metadata)
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) { expand(metadata) }
 }
 
 tasks.withType(Jar).configureEach {

@@ -12,7 +12,12 @@ import java.util.concurrent.TimeUnit;
 
 import org.jetbrains.annotations.Nullable;
 
+//? if >=1.20 {
 import appeng.api.client.AEKeyRendering;
+//?} else {
+/*
+import appeng.api.client.AEStackRendering;
+*///?}
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.AmountFormat;
 import appeng.client.gui.me.crafting.CraftingCPUScreen;
@@ -30,7 +35,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+//? if >=1.20 {
 import net.minecraft.client.gui.GuiGraphics;
+//?} else {
+/*
+import dev.ae2lattice.client.legacy.GuiGraphics;
+*///?}
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -127,11 +137,17 @@ public final class TreeOverlay {
             bx = screen.width - 50;
             by = 2;
         }
+        //? if >=1.20 {
         e.addListener(Button.builder(text("toggle.tree"), b -> setTreeMode(true))
                 .bounds(bx, by, 44, 14)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(
                         text("toggle.tree.tooltip")))
                 .build());
+        //?} else {
+        /*
+        e.addListener(new Button(bx, by, 44, 14, text("toggle.tree"), b -> setTreeMode(true),
+                (button, pose, mx, my) -> screen.renderTooltip(pose, text("toggle.tree.tooltip"), mx, my)));
+        *///?}
     }
 
     @SubscribeEvent
@@ -227,7 +243,12 @@ public final class TreeOverlay {
             pose.pushPose();
             pose.translate(cx - size / 2, cy - size / 2, 150);
             pose.scale(size / 16f, size / 16f, 1);
+            //? if >=1.20 {
             AEKeyRendering.drawInGui(Minecraft.getInstance(), g, 0, 0, key);
+            //?} else {
+            /*
+            AEStackRendering.drawInGui(Minecraft.getInstance(), g.pose(), 0, 0, 0, key);
+            *///?}
             pose.popPose();
         }
 
@@ -246,10 +267,20 @@ public final class TreeOverlay {
         pose.pushPose();
         pose.translate(cx, cy, 150);
         pose.scale(size, -size, size);
+        //? if >=1.20 {
         pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(angleDeg));
+        //?} else {
+        /*
+        pose.mulPose(com.mojang.math.Vector3f.YP.rotationDegrees(angleDeg));
+        *///?}
         boolean flat = !model.usesBlockLight();
         if (flat) com.mojang.blaze3d.platform.Lighting.setupForFlatItems();
+        //? if >=1.20 {
         mc.getItemRenderer().render(stack, net.minecraft.world.item.ItemDisplayContext.GUI, false, pose,
+        //?} else {
+        /*
+        mc.getItemRenderer().render(stack, net.minecraft.client.renderer.block.model.ItemTransforms.TransformType.GUI, false, pose,
+        *///?}
                 g.bufferSource(), 15728880, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, model);
         g.flush();
         if (flat) com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
@@ -287,7 +318,12 @@ public final class TreeOverlay {
             pose.pushPose();
             pose.translate(ix - 16, iy - 16, 150);
             pose.scale(2, 2, 1);
+            //? if >=1.20 {
             AEKeyRendering.drawInGui(Minecraft.getInstance(), g, 0, 0, key);
+            //?} else {
+            /*
+            AEStackRendering.drawInGui(Minecraft.getInstance(), g.pose(), 0, 0, 0, key);
+            *///?}
             pose.popPose();
         }
 
@@ -374,7 +410,12 @@ public final class TreeOverlay {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRender(ScreenEvent.Render.Post e) {
         if (!active(e.getScreen())) return;
+        //? if >=1.20 {
         var g = e.getGuiGraphics();
+        //?} else {
+        /*
+        var g = new GuiGraphics(e.getScreen(), e.getPoseStack());
+        *///?}
         g.flush();
         // forget everything drawn so far depth-wise, so nothing underneath can poke through the tree view
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
@@ -447,7 +488,12 @@ public final class TreeOverlay {
 
         List<Component> tooltip = null;
         hoverPanel = null;
+        //? if >=1.20 {
         g.enableScissor(gx0, gy0, gx1, gy1);
+        //?} else {
+        /*
+        g.beginScissor(gx0, gy0, gx1, gy1);
+        *///?}
         if (!benchActive && !ClientState.serverHasLattice()) {
             centered(g, font, label("empty.missing_server"), 0xFF8B0000);
             centered2(g, font, label("empty.missing_server.hint"));
@@ -473,7 +519,12 @@ public final class TreeOverlay {
             else g.drawManaged(() -> out[0] = drawGraph(g, font, model, mx, my, now));
             tooltip = out[0];
         }
+        //? if >=1.20 {
         g.disableScissor();
+        //?} else {
+        /*
+        g.endScissor();
+        *///?}
 
         // ---- legend
         int lx = gx0;
@@ -636,7 +687,12 @@ public final class TreeOverlay {
             g.fill(x, y, x + W, y + H, (a << 24) | 0xFFFFFF);
         }
 
+        //? if >=1.20 {
         AEKeyRendering.drawInGui(mc, g, x + 4, y + 7, n.key);
+        //?} else {
+        /*
+        AEStackRendering.drawInGui(mc, g.pose(), x + 4, y + 7, 0, n.key);
+        *///?}
 
         if (readable(1f)) {
             String name = font.plainSubstrByWidth(n.key.getDisplayName().getString(), W - 26);
@@ -851,8 +907,13 @@ public final class TreeOverlay {
         pose.pushPose();
         pose.translate(0, 0, 300);
         // Minecraft's own tooltip background (notched corners, purple gradient border)
+        //? if >=1.20 {
         net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil.renderTooltipBackground(
                 g, x + 3, y + 3, w - 6, h - 6, 0);
+        //?} else {
+        /*
+        g.tooltipBackground(x + 3, y + 3, w - 6, h - 6);
+        *///?}
 
         int cx = x + 6, cy = y + 5;
         g.drawString(font, m.name(), cx, cy, 0xFFFFFFFF, false);
@@ -865,7 +926,12 @@ public final class TreeOverlay {
 
         if (emiBox != null) {
             // the recipe the machine is running, drawn by EMI exactly like its own hover box
+            //? if >=1.20 {
             emiBox.renderImage(font, cx, cy, g);
+            //?} else {
+            /*
+            emiBox.renderImage(font, cx, cy, g.pose(), Minecraft.getInstance().getItemRenderer(), 300);
+            *///?}
             cy += emiH + 4;
         }
         if (!recipe.isEmpty()) {
@@ -1084,7 +1150,12 @@ public final class TreeOverlay {
             pose.pushPose();
             pose.translate(px, py, 60);
             pose.scale(scale, scale, 1);
+            //? if >=1.20 {
             AEKeyRendering.drawInGui(mc, g, -8, -8, f.key);
+            //?} else {
+            /*
+            AEStackRendering.drawInGui(mc, g.pose(), -8, -8, 0, f.key);
+            *///?}
             pose.popPose();
         }
     }
@@ -1258,7 +1329,12 @@ public final class TreeOverlay {
                 String amt = job.what().formatAmount(job.amount(), AmountFormat.SLOT);
                 g.drawString(font, amt, ix, 4, AE_TEXT, false);
                 ix += font.width(amt) + 1;
+                //? if >=1.20 {
                 AEKeyRendering.drawInGui(mc, g, ix, 0, job.what());
+                //?} else {
+                /*
+                AEStackRendering.drawInGui(mc, g.pose(), ix, 0, 0, job.what());
+                *///?}
             } else {
                 g.blit(AE_STATES, ix, 0, 64, 64, 16, 16, 256, 256);           // storage level icon
                 ix += 16 + 1;
@@ -1323,7 +1399,12 @@ public final class TreeOverlay {
                 pose.pushPose();
                 pose.translate(x0 + 8 + font.width(amt), y + 11, 0);
                 pose.scale(0.6f, 0.6f, 1);
+                //? if >=1.20 {
                 AEKeyRendering.drawInGui(mc, g, 0, 0, job.what());
+                //?} else {
+                /*
+                AEStackRendering.drawInGui(mc, g.pose(), 0, 0, 0, job.what());
+                *///?}
                 pose.popPose();
                 int bx0 = x0 + 3, bx1 = x1 - 3;
                 g.fill(bx0, y + 20, bx0 + (int) ((bx1 - bx0) * cpu.progress()), y + 21, sel ? 0xFFFFFFFF : 0xFF00B4D8);
@@ -1533,15 +1614,29 @@ public final class TreeOverlay {
 
     /** AE2's crafting CPU list button (cpu_selector.png 100,0 67x22), stretched and tinted like AE2 does. */
     private static void aeCpuButton(GuiGraphics g, int x, int y, int w, int h, int rgb) {
+        //? if >=1.20 {
         Blitter.texture(AE_CPU_SELECTOR).src(100, 0, 67, 22).dest(x, y, w, h).colorRgb(rgb).blit(g);
+        //?} else {
+        /*
+        Blitter.texture(AE_CPU_SELECTOR).src(100, 0, 67, 22).dest(x, y, w, h).colorRgb(rgb).blit(g.pose(), 0);
+        *///?}
     }
 
     private static void mcButton(GuiGraphics g, int x, int y, int w, int h, boolean highlighted) {
         //? if >=1.21 {
         g.blitSprite(highlighted ? BUTTON_HIGHLIGHTED : BUTTON, x, y, w, h);
-        //?} else {
+        //?} else if >=1.20 {
         /*
         g.blitNineSliced(BUTTON, x, y, w, h, 4, 200, 20, 0, highlighted ? 86 : 66);
+        *///?} else {
+        /*
+        int half = w / 2;
+        int v = highlighted ? 86 : 66;
+        int top = h / 2;
+        g.blit(BUTTON, x, y, 0, v, half, top);
+        g.blit(BUTTON, x + half, y, 200 - (w - half), v, w - half, top);
+        g.blit(BUTTON, x, y + top, 0, v + 20 - (h - top), half, h - top);
+        g.blit(BUTTON, x + half, y + top, 200 - (w - half), v + 20 - (h - top), w - half, h - top);
         *///?}
     }
 

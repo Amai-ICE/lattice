@@ -6,7 +6,12 @@ import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 import appeng.api.networking.crafting.ICraftingProvider;
+//? if >=1.20 {
 import appeng.helpers.patternprovider.PatternProviderLogic;
+//?} else {
+/*
+import appeng.helpers.iface.PatternProviderLogic;
+*///?}
 import dev.ae2lattice.mixin.PatternProviderLogicAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -182,7 +187,7 @@ public final class MachineResolver {
         var custom = customName(level.getBlockEntity(pos));
         if (custom != null) name = custom;
         return new Target(new Location(level.dimension(), endpoint.immutable()), face,
-                new Location(level.dimension(), pos.immutable()), icon.copyWithCount(1),
+                new Location(level.dimension(), pos.immutable()), singleIcon(icon),
                 interfaceName != null ? interfaceName : name, multiblock,
                 new java.lang.ref.WeakReference<>(level.getBlockEntity(endpoint)),
                 new java.lang.ref.WeakReference<>(level.getBlockEntity(pos)));
@@ -199,6 +204,12 @@ public final class MachineResolver {
         if (mm != null && Reflect.invoke(mm, "hasCustomName") instanceof Boolean b2 && b2
                 && Reflect.invoke(mm, "getCustomName") instanceof Component c2) return c2;
         return null;
+    }
+
+    private static ItemStack singleIcon(ItemStack icon) {
+        var copy = icon.copy();
+        copy.setCount(1);
+        return copy;
     }
 
     private MachineResolver() {}

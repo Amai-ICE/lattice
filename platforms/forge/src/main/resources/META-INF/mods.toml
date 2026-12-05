@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[47,48)"
+loaderVersion="[${loader},)"
 license="MIT"
 issueTrackerURL="https://github.com/aaronmahlke/ae2-lattice/issues"
 
@@ -15,20 +15,20 @@ description="A live, animated crafting tree for AE2 crafting CPUs."
 [[dependencies.ae2lattice]]
 modId="forge"
 mandatory=true
-versionRange="[47.4.10,48)"
+versionRange="[${forge},)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.ae2lattice]]
 modId="minecraft"
 mandatory=true
-versionRange="[1.20.1,1.20.2)"
+versionRange="[${mc},${mcMax})"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.ae2lattice]]
 modId="ae2"
 mandatory=true
-versionRange="[15.4.12,15.4.13)"
+versionRange="[${ae2},${ae2Max})"
 ordering="AFTER"
 side="BOTH"

@@ -5,11 +5,21 @@ import appeng.api.stacks.GenericStack;
 import dev.ae2lattice.Lattice;
 import dev.ae2lattice.net.SnapshotData;
 import net.minecraft.client.Minecraft;
+//? if >=1.20 {
 import net.minecraft.client.gui.GuiGraphics;
+//?} else {
+/*
+import com.mojang.blaze3d.vertex.PoseStack;
+*///?}
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
+//? if >=1.20 {
 import net.minecraft.core.registries.BuiltInRegistries;
+//?} else {
+/*
+import net.minecraft.core.Registry;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -133,7 +143,12 @@ public final class LatticeBench {
         }
 
         @Override
+        //? if >=1.20 {
         public void render(GuiGraphics g, int mx, int my, float pt) {
+        //?} else {
+        /*
+        public void render(PoseStack pose, int mx, int my, float pt) {
+        *///?}
             if (phase < 0) {
                 if (initFrames > 0 && ++initFrames > 30) next();   // let the window resize settle first
                 return;
@@ -179,7 +194,12 @@ public final class LatticeBench {
     private static SnapshotData syntheticJob() {
         var rnd = new Random(42);
         List<Item> pool = new ArrayList<>();
+        //? if >=1.20 {
         for (var it : BuiltInRegistries.ITEM) if (it != Items.AIR) pool.add(it);
+        //?} else {
+        /*
+        for (var it : Registry.ITEM) if (it != Items.AIR) pool.add(it);
+        *///?}
         int[] perRank = {18, 20, 22, 18, 12, 8, 4, 2, 1};
         int next = 0;
         var d = new SnapshotData();

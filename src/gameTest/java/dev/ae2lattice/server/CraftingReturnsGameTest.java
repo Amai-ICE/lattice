@@ -21,7 +21,12 @@ import appeng.blockentity.crafting.PatternProviderBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.crafting.CraftingPlan;
 import appeng.helpers.externalstorage.GenericStackInv;
+//? if >=1.20 {
 import appeng.helpers.patternprovider.PatternProviderLogic;
+//?} else {
+/*
+import appeng.helpers.iface.PatternProviderLogic;
+*///?}
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.me.service.CraftingService;
 import dev.ae2lattice.mixin.CraftingServiceAccessor;
@@ -95,10 +100,10 @@ public class CraftingReturnsGameTest {
             var secondProvider = separateProviders
                     ? ((PatternProviderBlockEntity) test.getBlockEntity(south)).getLogic() : firstProvider;
             var grid = northBlock.getActionableNode().getGrid();
-            test.assertTrue(westCpu.getGrid() == grid && eastCpu.getGrid() == grid, "both CPUs share the provider grid");
+            require(test, westCpu.getGrid() == grid && eastCpu.getGrid() == grid, "both CPUs share the provider grid");
             var service = (CraftingService) grid.getCraftingService();
             var cpus = ((CraftingServiceAccessor) service).ae2lattice$getCpus().stream().toList();
-            test.assertTrue(cpus.size() == 2, "AE2 has registered both CPUs");
+            require(test, cpus.size() == 2, "AE2 has registered both CPUs");
             var firstCpu = cpus.get(0);
             var secondCpu = cpus.get(1);
 
@@ -136,7 +141,7 @@ public class CraftingReturnsGameTest {
             var secondJob = LatticeTracker.get(secondCpu);
             var firstStep = firstJob.patterns.get(pattern);
             var secondStep = secondJob.patterns.get(pattern);
-            test.assertTrue(firstJob != secondJob && firstStep != secondStep
+            require(test, firstJob != secondJob && firstStep != secondStep
                     && firstJob.outputs.outstanding(firstStep, iron) == 10
                     && secondJob.outputs.outstanding(secondStep, iron) == 10, "one observed push per job");
 
@@ -145,13 +150,13 @@ public class CraftingReturnsGameTest {
                 giveBack(test, firstCpu, secondProvider, iron, 10);
                 var firstFinished = LatticeTracker.lastFinished(firstCpu);
                 var secondFinished = LatticeTracker.lastFinished(secondCpu);
-                test.assertTrue(!firstCpu.isBusy() && !secondCpu.isBusy()
+                require(test, !firstCpu.isBusy() && !secondCpu.isBusy()
                         && firstFinished != null && firstFinished.success() && firstFinished.remaining() == 0
                         && secondFinished != null && secondFinished.success() && secondFinished.remaining() == 0,
                         "AE2 reports both terminal requests complete after the first batch");
-                test.assertTrue(stock.getAmount(0) == 10 && iron.equals(stock.getKey(0)),
+                require(test, stock.getAmount(0) == 10 && iron.equals(stock.getKey(0)),
                         "network storage received only the ten returned ingots");
-                test.assertTrue(firstJob.outputs.received(iron) == 0 && secondJob.outputs.received(iron) == 0
+                require(test, firstJob.outputs.received(iron) == 0 && secondJob.outputs.received(iron) == 0
                         && returnedEvents(firstJob, firstStep, iron) == 0
                         && returnedEvents(secondJob, secondStep, iron) == 0,
                         "neither CPU reported direct acceptance and Lattice recorded no receipt");
@@ -160,19 +165,19 @@ public class CraftingReturnsGameTest {
             }
 
             service.insertIntoCpus(iron, 6, Actionable.SIMULATE);
-            test.assertTrue(firstJob.outputs.received(iron) == 0 && secondJob.outputs.received(iron) == 0
+            require(test, firstJob.outputs.received(iron) == 0 && secondJob.outputs.received(iron) == 0
                     && firstJob.outputs.outstanding(firstStep, iron) == 10, "simulation leaves the ledger unchanged");
 
             // The second provider can return into the first CPU because both are on the same grid.
             giveBack(test, firstCpu, secondProvider, slag, 1);
-            test.assertTrue(firstJob.outputs.received(firstStep, slag) == 1
+            require(test, firstJob.outputs.received(firstStep, slag) == 1
                     && secondJob.outputs.received(slag) == 0
                     && firstJob.outputs.outstanding(firstStep, iron) == 10, "intermediate output is isolated by key");
 
             giveBack(test, firstCpu, secondProvider, iron, 6);
             long firstAccepted = Math.min(firstCapacity, 6);
             long secondAccepted = 6 - firstAccepted;
-            test.assertTrue(firstRequester.received == firstAccepted && secondRequester.received == secondAccepted
+            require(test, firstRequester.received == firstAccepted && secondRequester.received == secondAccepted
                     && firstJob.outputs.received(firstStep, iron) == firstAccepted
                     && secondJob.outputs.received(secondStep, iron) == secondAccepted
                     && firstJob.outputs.outstanding(firstStep, iron) == 4
@@ -180,22 +185,26 @@ public class CraftingReturnsGameTest {
                     "one return credits only the acceptance reported by each CPU");
 
             giveBack(test, firstCpu, firstProvider, iron, 4);
-            test.assertTrue(!firstCpu.isBusy() && firstJob.outputs.received(iron) == firstCapacity
+            require(test, !firstCpu.isBusy() && firstJob.outputs.received(iron) == firstCapacity
                     && firstJob.outputs.outstanding(firstStep, iron) == 0
                     && secondJob.outputs.received(iron) == 10 - firstCapacity,
                     "the first job completes and any rejected quantity goes to the next CPU");
             giveBack(test, secondCpu, firstProvider, slag, 1);
             giveBack(test, secondCpu, firstProvider, iron, firstCapacity);
-            test.assertTrue(!secondCpu.isBusy() && secondJob.outputs.outstanding(secondStep, iron) == 0
+            require(test, !secondCpu.isBusy() && secondJob.outputs.outstanding(secondStep, iron) == 0
                     && secondJob.outputs.received(secondStep, slag) == 1
                     && firstJob.outputs.received(iron) + secondJob.outputs.received(iron) == 10 + firstCapacity
                     && firstJob.outputs.received(iron) == firstRequester.received
                     && secondJob.outputs.received(iron) == secondRequester.received,
                     "each job retains its actual accepted quantities through completion");
-            test.assertTrue(returnedEvents(firstJob, firstStep, iron) == firstCapacity
+            require(test, returnedEvents(firstJob, firstStep, iron) == firstCapacity
                     && returnedEvents(secondJob, secondStep, iron) == 10, "return events contain only accepted output");
             test.succeed();
         });
+    }
+
+    private static void require(GameTestHelper test, boolean condition, String message) {
+        if (!condition) test.fail(message);
     }
 
     private static long returnedEvents(JobTrack job, PatternTrack step, AEKey key) {
@@ -209,8 +218,8 @@ public class CraftingReturnsGameTest {
             CraftingPlan plan, @Nullable Requester requester) {
         var grid = cpu.getGrid();
         var result = cpu.craftingLogic.trySubmitJob(grid, plan, IActionSource.empty(), requester);
-        test.assertTrue(result.successful(), "submit crafting job: " + result.errorCode());
-        test.assertTrue(cpu.craftingLogic.executeCrafting(1, service, grid.getEnergyService(), test.getLevel()) == 1,
+        require(test, result.successful(), "submit crafting job: " + result.errorCode());
+        require(test, cpu.craftingLogic.executeCrafting(1, service, grid.getEnergyService(), test.getLevel()) == 1,
                 "AE2 pushed the encoded pattern");
     }
 
@@ -219,7 +228,7 @@ public class CraftingReturnsGameTest {
         var returns = provider.getReturnInv();
         returns.setStack(0, new GenericStack(key, amount));
         var storage = cpu.getGrid().getStorageService().getInventory();
-        test.assertTrue(returns.injectIntoNetwork(storage, IActionSource.empty(), stack -> {})
+        require(test, returns.injectIntoNetwork(storage, IActionSource.empty(), stack -> {})
                 && returns.isEmpty(), "AE2 accepted the provider return");
     }
 

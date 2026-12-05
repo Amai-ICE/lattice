@@ -42,8 +42,11 @@ public abstract class CraftingCpuLogicMixin {
     @WrapOperation(method = "executeCrafting", at = @At(value = "INVOKE",
             target = "Lappeng/api/networking/crafting/ICraftingProvider;pushPattern(Lappeng/api/crafting/IPatternDetails;[Lappeng/api/stacks/KeyCounter;)Z"))
     private boolean ae2lattice$observePush(ICraftingProvider provider, IPatternDetails details, KeyCounter[] inputs,
-            Operation<Boolean> original, @Local(ordinal = 0) KeyCounter expectedOutputs,
-            @Local(ordinal = 1) KeyCounter expectedContainers) {
+            Operation<Boolean> original, @Local(ordinal = 0) KeyCounter expectedOutputs
+            //? if >=1.20 {
+            , @Local(ordinal = 1) KeyCounter expectedContainers
+            //?}
+    ) {
         var accepted = new HashMap<AEKey, Long>();
         try {
             for (var batch : inputs) {
@@ -57,7 +60,9 @@ public abstract class CraftingCpuLogicMixin {
             try {
                 var expected = new HashMap<AEKey, Long>();
                 ae2lattice$addAmounts(expected, expectedOutputs);
+                //? if >=1.20 {
                 ae2lattice$addAmounts(expected, expectedContainers);
+                //?}
                 LatticeTracker.onPush(cluster, details, provider, Map.copyOf(accepted), expected);
             } catch (Throwable t) {
                 Lattice.LOG.debug("Lattice: failed to record push", t);
