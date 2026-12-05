@@ -76,6 +76,10 @@ final class CpuReturnFixture {
                 (proxy, method, args) -> {
                     switch (method.getName()) {
                         case "getPattern": return item.createItemStack();
+                        case "getInputs":
+                        case "getOutputs": return Collections.singletonList(item);
+                        case "getCondensedInputs":
+                        case "getCondensedOutputs": return new IAEItemStack[]{item};
                         case "hashCode": return System.identityHashCode(proxy);
                         case "equals": return proxy == args[0];
                         default: throw new UnsupportedOperationException(method.toString());
@@ -96,7 +100,7 @@ final class CpuReturnFixture {
                     && item.equals(decoded.finalOutput()) && decoded.steps.size() == 1, "snapshot failed to round trip");
             LegacyJobSnapshot.Step step = decoded.steps.get(0);
             LegacyJobSnapshot.Output output = step.outputs.get(0);
-            require(step.remainingRuns == 2 && output.outstanding == 1 && output.received == 1
+            require(step.remainingRuns == 2 && step.inputs().size() == 1 && output.outstanding == 1 && output.received == 1
                     && item.equals(output.key()) && !buffer.isReadable(), "snapshot changed output accounting");
         } finally {
             buffer.release();

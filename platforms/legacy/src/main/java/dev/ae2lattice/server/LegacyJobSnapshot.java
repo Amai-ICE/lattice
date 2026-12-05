@@ -32,11 +32,25 @@ public final class LegacyJobSnapshot {
         public final long remainingRuns;
         public final List<Output> outputs;
         private final ItemStack pattern;
+        private final List<IAEItemStack> inputs;
 
-        Step(ItemStack pattern, long remainingRuns, List<Output> outputs) {
+        Step(ItemStack pattern, long remainingRuns, List<IAEItemStack> inputs, List<Output> outputs) {
             this.pattern = pattern.copy();
+            this.inputs = copyStacks(inputs);
             this.remainingRuns = remainingRuns;
             this.outputs = Collections.unmodifiableList(new ArrayList<>(outputs));
+        }
+
+        public List<IAEItemStack> inputs() {
+            return copyStacks(inputs);
+        }
+
+        private static List<IAEItemStack> copyStacks(List<IAEItemStack> stacks) {
+            List<IAEItemStack> copy = new ArrayList<>(stacks.size());
+            for (IAEItemStack stack : stacks) {
+                if (stack != null && stack.getStackSize() > 0) copy.add(stack.copy());
+            }
+            return Collections.unmodifiableList(copy);
         }
 
         public ItemStack pattern() {

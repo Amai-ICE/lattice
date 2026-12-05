@@ -44,11 +44,15 @@ public final class LegacyCpuAccounting {
         ArrayList<LegacyJobSnapshot.Step> steps = new ArrayList<>(patterns.size());
         for (ICraftingPatternDetails pattern : patterns) {
             ArrayList<LegacyJobSnapshot.Output> outputs = new ArrayList<>();
-            for (IAEItemStack key : observedOutputs.getOrDefault(pattern, Collections.emptySet())) {
+            Set<IAEItemStack> keys = new LinkedHashSet<>(LegacyPatternStacks.outputs(pattern));
+            keys.addAll(observedOutputs.getOrDefault(pattern, Collections.emptySet()));
+            for (IAEItemStack key : keys) {
+                if (key == null) continue;
                 outputs.add(new LegacyJobSnapshot.Output(key, ledger.outstanding(pattern, key),
                         ledger.received(pattern, key)));
             }
-            steps.add(new LegacyJobSnapshot.Step(pattern.getPattern(), remainingRuns.getOrDefault(pattern, 0L), outputs));
+            steps.add(new LegacyJobSnapshot.Step(pattern.getPattern(), remainingRuns.getOrDefault(pattern, 0L),
+                    LegacyPatternStacks.inputs(pattern), outputs));
         }
         return new LegacyJobSnapshot(jobId, elapsedNanos, finalOutput, steps);
     }

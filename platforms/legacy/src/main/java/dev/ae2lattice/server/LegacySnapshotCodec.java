@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** Target-local wire layout for detached legacy crafting job snapshots. */
 public final class LegacySnapshotCodec {
-    private static final int FORMAT = 1;
+    private static final int FORMAT = 2;
 
     public static void write(ByteBuf buffer, @Nullable LegacyJobSnapshot snapshot) {
         buffer.writeByte(FORMAT);
@@ -25,6 +25,9 @@ public final class LegacySnapshotCodec {
         for (LegacyJobSnapshot.Step step : snapshot.steps) {
             writeStack(buffer, AEItemStack.fromItemStack(step.pattern()));
             buffer.writeLong(step.remainingRuns);
+            List<IAEItemStack> inputs = step.inputs();
+            buffer.writeInt(inputs.size());
+            for (IAEItemStack input : inputs) LegacyStackCodec.write(buffer, input);
             buffer.writeInt(step.outputs.size());
             for (LegacyJobSnapshot.Output output : step.outputs) {
                 LegacyStackCodec.write(buffer, output.key());
@@ -43,11 +46,14 @@ public final class LegacySnapshotCodec {
         long id = buffer.readLong();
         long elapsed = buffer.readLong();
         IAEItemStack target = readStack(buffer);
-        int stepCount = readCount(buffer, 1 + Long.BYTES + Integer.BYTES);
+        int stepCount = readCount(buffer, 1 + Long.BYTES + 2 * Integer.BYTES);
         List<LegacyJobSnapshot.Step> steps = new ArrayList<>(stepCount);
         for (int step = 0; step < stepCount; step++) {
             IAEItemStack pattern = readStack(buffer);
             long remaining = buffer.readLong();
+            int inputCount = readCount(buffer, 1);
+            List<IAEItemStack> inputs = new ArrayList<>(inputCount);
+            for (int input = 0; input < inputCount; input++) inputs.add(LegacyStackCodec.read(buffer));
             int outputCount = readCount(buffer, 2 * Long.BYTES + 1);
             List<LegacyJobSnapshot.Output> outputs = new ArrayList<>(outputCount);
             for (int output = 0; output < outputCount; output++) {
@@ -56,7 +62,7 @@ public final class LegacySnapshotCodec {
                 outputs.add(new LegacyJobSnapshot.Output(key, buffer.readLong(), buffer.readLong()));
             }
             steps.add(new LegacyJobSnapshot.Step(pattern == null ? ItemStack.EMPTY : pattern.createItemStack(),
-                    remaining, outputs));
+                    remaining, inputs, outputs));
         }
         return new LegacyJobSnapshot(id, elapsed, target, steps);
     }

@@ -1,0 +1,52 @@
+package dev.ae2lattice.legacy;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+import appeng.api.storage.data.IAEItemStack;
+import dev.ae2lattice.server.LegacyJobSnapshot;
+import org.jetbrains.annotations.Nullable;
+
+final class LegacyPreviewRows {
+    interface Labels {
+        String format(String key, Object... arguments);
+    }
+
+    final List<Row> rows = new ArrayList<>();
+
+    static LegacyPreviewRows from(@Nullable LegacyJobSnapshot job, Labels labels,
+            Function<IAEItemStack, String> itemName) {
+        LegacyPreviewRows result = new LegacyPreviewRows();
+        if (job == null) {
+            result.rows.add(new Row(labels.format("gui.ae2lattice.empty.no_job"), 0xFFE0E0E0, 0));
+            return result;
+        }
+        IAEItemStack target = job.finalOutput();
+        if (target != null) {
+            result.rows.add(new Row(labels.format("gui.ae2lattice.cpu.crafting", target.getStackSize(),
+                    itemName.apply(target)), 0xFFFFFFFF, 0));
+        }
+        for (LegacyJobSnapshot.Step step : job.steps) {
+            result.rows.add(new Row(labels.format("gui.ae2lattice.node.pending", step.remainingRuns), 0xFFB8B8B8, 0));
+            for (LegacyJobSnapshot.Output output : step.outputs) {
+                String text = labels.format("gui.ae2latticelegacyprobe.output", itemName.apply(output.key()),
+                        output.received, output.outstanding);
+                result.rows.add(new Row(text, 0xFFBDE8C8, 7));
+            }
+        }
+        return result;
+    }
+
+    static final class Row {
+        final String text;
+        final int color;
+        final int indent;
+
+        Row(String text, int color, int indent) {
+            this.text = text;
+            this.color = color;
+            this.indent = indent;
+        }
+    }
+}

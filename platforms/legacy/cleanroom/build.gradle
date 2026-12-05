@@ -22,11 +22,36 @@ dependencies {
 
 cleanroom {
     runs {
-        server {
-            configure {
-                systemProperty 'foundation.loadsall', 'true'
-                systemProperty 'fml.coreMods.load', 'dev.ae2lattice.legacy.ProbeCoremod'
+        for (side in ['client', 'server']) {
+            named(side) {
+                configure {
+                    systemProperty 'foundation.loadsall', 'true'
+                    systemProperty 'fml.coreMods.load', 'dev.ae2lattice.legacy.ProbeCoremod'
+                }
             }
         }
     }
+}
+
+def localization = files(
+        fileTree('../../../src/main/resources/assets/ae2lattice/lang') { include '*.json' },
+        fileTree('../src/main/resources/assets/ae2latticelegacyprobe/lang') { include '*.json' })
+def generatedLanguages = layout.buildDirectory.dir('legacy-languages')
+tasks.register('generateLegacyLanguages') {
+    inputs.files(localization)
+    outputs.dir(generatedLanguages)
+    doLast {
+        localization.groupBy { it.name }.each { fileName, files ->
+            def language = new TreeMap()
+            files.each { language.putAll(new groovy.json.JsonSlurper().parse(it)) }
+            def destination = generatedLanguages.get().file(
+                    "assets/ae2latticelegacyprobe/lang/${fileName.replace('.json', '.lang')}").asFile
+            destination.parentFile.mkdirs()
+            destination.setText(language.collect { key, value -> "${key}=${value}" }.join('\n') + '\n', 'UTF-8')
+        }
+    }
+}
+processResources {
+    dependsOn tasks.named('generateLegacyLanguages')
+    from generatedLanguages
 }

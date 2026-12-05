@@ -17,9 +17,8 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(8)
 minecraft {
     mappings channel: 'official', version: '1.16.5'
     runs {
-        server {
-            workingDirectory project.file('run/server')
-            arg '--nogui'
+        configureEach {
+            workingDirectory project.file("run/${name}")
             arg '-mixin.config=ae2lattice.legacy-probe.mixins.json'
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile',
@@ -28,6 +27,8 @@ minecraft {
                 ae2latticelegacyprobe { source sourceSets.main }
             }
         }
+        client {}
+        server { arg '--nogui' }
     }
 }
 
@@ -43,6 +44,6 @@ dependencies {
     implementation 'io.github.llamalad7:mixinextras-common:0.5.3'
 }
 
-tasks.matching { it.name == 'runServer' }.configureEach {
+tasks.matching { it.name == 'runServer' || it.name == 'runClient' }.configureEach {
     dependsOn 'createSrgToMcp'
 }

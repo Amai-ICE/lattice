@@ -6,6 +6,9 @@ sourceSets.main.java {
             'dev/ae2lattice/server/OutputLedger.java', 'dev/ae2lattice/server/Legacy*.java'
 }
 sourceSets.main.resources.srcDir('../src/main/resources')
+processResources {
+    from(repository.dir('src/main/resources')) { include 'assets/**' }
+}
 sourceSets.test.java {
     srcDir repository.dir('src/test/java')
     srcDir '../src/test/java'
