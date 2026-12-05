@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import dev.ae2lattice.server.LegacyCpuAccess;
 import dev.ae2lattice.server.LegacyJobSnapshot;
+import dev.ae2lattice.server.LegacyForgeMachineProbe;
 import dev.ae2lattice.server.LegacyMenuAccess;
 import dev.ae2lattice.server.LegacySnapshotCodec;
 import net.minecraft.entity.player.ServerPlayerEntity;
@@ -84,6 +85,8 @@ final class ForgeSnapshotChannel {
             }
             CraftingCPUCluster cpu = ((LegacyMenuAccess) player.containerMenu).ae2lattice$selectedCpu();
             LegacyJobSnapshot job = cpu == null ? null : ((LegacyCpuAccess) (Object) cpu).ae2lattice$snapshot();
+            if (job != null) job = job.withMachineReadings(endpoint ->
+                    LegacyForgeMachineProbe.read(player.getLevel(), endpoint));
             CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Snapshot(job));
         }
     }

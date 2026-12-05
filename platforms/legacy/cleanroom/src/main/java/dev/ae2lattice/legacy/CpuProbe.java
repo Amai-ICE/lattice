@@ -5,7 +5,9 @@ import appeng.crafting.CraftingLink;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.tile.crafting.TileCraftingTile;
 import appeng.util.item.AEItemStack;
+import dev.ae2lattice.server.LegacyGregTechFixture;
 import net.minecraft.init.Items;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fml.common.event.FMLServerStartedEvent;
@@ -19,6 +21,10 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 public final class CpuProbe {
     @Mod.EventHandler
     public void checkReturns(FMLServerStartedEvent event) {
+        if (Boolean.getBoolean("ae2lattice.testLegacyGregTech")) {
+            LegacyGregTechFixture.verify(FMLCommonHandler.instance().getMinecraftServerInstance().getWorld(0));
+        }
+
         TileCraftingTile core = new TileCraftingTile() {
             @Override public void saveChanges() {}
         };

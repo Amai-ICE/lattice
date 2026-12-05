@@ -4,11 +4,18 @@ import appeng.crafting.CraftingLink;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.tile.crafting.CraftingTileEntity;
 import appeng.util.item.AEItemStack;
+import dev.ae2lattice.server.LegacyDeliveryEndpoint;
+import dev.ae2lattice.server.LegacyForgeMachineProbe;
+import dev.ae2lattice.server.LegacyMachineReading;
+import net.minecraft.block.AbstractFurnaceBlock;
+import net.minecraft.block.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.tileentity.TileEntityType;
+import net.minecraft.tileentity.AbstractFurnaceTileEntity;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.server.ServerWorld;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.event.server.FMLServerStartedEvent;
 import appeng.container.me.crafting.CraftingCPUContainer;
@@ -25,6 +32,9 @@ public final class CpuProbe {
     }
 
     private void checkReturns(FMLServerStartedEvent event) {
+        if (Boolean.getBoolean("ae2lattice.testLegacyFurnace")) {
+            verifyFurnace(event.getServer().overworld());
+        }
         CraftingTileEntity core = new CraftingTileEntity(TileEntityType.FURNACE) {
             @Override public void saveChanges() {}
         };
@@ -40,6 +50,32 @@ public final class CpuProbe {
                     data.putBoolean("req", true);
                     return CpuReturnFixture.attach(cpuLink, new CraftingLink(data, requester), id);
                 });
+    }
+
+    private static void verifyFurnace(ServerWorld world) {
+        BlockPos pos = world.getSharedSpawnPos().above(24);
+        if (!world.hasChunkAt(pos) || !world.isEmptyBlock(pos)) {
+            throw new IllegalStateException("Furnace fixture requires an empty loaded position");
+        }
+        LegacyDeliveryEndpoint endpoint = new LegacyDeliveryEndpoint(world.dimension().location().toString(),
+                pos.getX(), pos.getY(), pos.getZ());
+        try {
+            world.setBlockAndUpdate(pos, Blocks.FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.LIT, true));
+            AbstractFurnaceTileEntity furnace = (AbstractFurnaceTileEntity) world.getBlockEntity(pos);
+            if (furnace == null) throw new IllegalStateException("Missing placed furnace");
+            furnace.dataAccess.set(2, 12);
+            furnace.dataAccess.set(3, 200);
+            LegacyMachineReading reading = LegacyForgeMachineProbe.read(world, endpoint);
+            if (reading == null || !reading.active || reading.progress != 12 || reading.maxProgress != 200) {
+                throw new IllegalStateException("Furnace progress was not observed");
+            }
+        } finally {
+            world.removeBlock(pos, false);
+        }
+        if (LegacyForgeMachineProbe.read(world, endpoint) != null) {
+            throw new IllegalStateException("Removed furnace was reported");
+        }
+        System.out.println("Lattice legacy Forge furnace scenarios passed");
     }
 
     private void check(FMLCommonSetupEvent event) {
