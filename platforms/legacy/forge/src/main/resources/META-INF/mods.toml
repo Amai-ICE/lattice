@@ -1,0 +1,15 @@
+modLoader="javafml"
+loaderVersion="[36,)"
+license="MIT"
+
+[[mods]]
+modId="ae2latticelegacyprobe"
+version="1"
+displayName="Lattice legacy CPU development probe"
+
+[[dependencies.ae2latticelegacyprobe]]
+modId="appliedenergistics2"
+mandatory=true
+versionRange="[8.4.7,8.4.8)"
+ordering="AFTER"
+side="BOTH"

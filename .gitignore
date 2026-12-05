@@ -37,4 +37,4 @@ cf-response.txt
 /versions/*/logs/
 
 # Forge launcher logs
-/platforms/forge/logs/
+/platforms/**/logs/

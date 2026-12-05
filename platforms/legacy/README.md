@@ -1,0 +1,38 @@
+# Legacy AE2 development probes
+
+These builds exercise the shared return-accounting adapter on the two legacy
+AE2 implementations. The probe mod ID is `ae2latticelegacyprobe`. The probe
+artifacts stay outside release collection.
+
+| Build | Toolchain | Dependencies |
+|---|---|---|
+| `forge` | Gradle 7.3.3, Java 17 Gradle JVM, Java 8 game toolchain | Forge 36.2.34, ForgeGradle 5.1.77, AE2 8.4.7, MixinExtras 0.5.3 |
+| `cleanroom` | Gradle 9.8.1 and Java 25 | Cleanroom 0.7.14-alpha, CleanroomGradle 0.22.0, AE2UEL 0.56.5 development JAR |
+
+From the repository root, run the Forge command with a Java 17 Gradle JVM and
+the Cleanroom command with Java 25. Gradle locates the Java 8 toolchain from
+the path supplied to the Forge build.
+
+```sh
+platforms/legacy/forge/gradlew -p platforms/legacy/forge \
+  -Porg.gradle.java.installations.paths=/path/to/jdk8 check
+platforms/legacy/cleanroom/gradlew -p platforms/legacy/cleanroom check
+```
+
+Use `runServer` to assert that both required Mixins applied at runtime. The
+development server uses the build group's `run/server` directory for its
+EULA and server properties.
+
+The exact legacy CPU bytecode exposes separate events for retiring an expected
+output and delivering it to its requester or internal inventory. The adapter
+records a receipt per call, takes the offered count before AE2 can mutate the
+stack, and subtracts the returned remainder from that count. The
+`Actionable.SIMULATE` path leaves the ledger untouched. For partial
+intermediate returns, the adapter observes the inventory operation directly
+because AE2 can discard that operation's remainder. The two post-dispatch
+additions to the waiting list record real expected output and container items.
+
+The next integration work covers legacy job and delivery endpoint snapshots,
+loader-specific packets, and the crafting tree UI. The probes validate
+accounting in isolation and Mixin application during a real game startup.
+End-to-end legacy crafting, UI, and GTCEu machine behavior remain open.

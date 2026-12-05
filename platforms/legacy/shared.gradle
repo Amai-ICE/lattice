@@ -1,0 +1,21 @@
+def repository = layout.projectDirectory.dir('../../..')
+sourceSets.main.java {
+    srcDir '../src/main/java'
+    srcDir repository.dir('src/main/java')
+    include 'dev/ae2lattice/legacy/**', 'dev/ae2lattice/mixin/legacy/**',
+            'dev/ae2lattice/server/OutputLedger.java', 'dev/ae2lattice/server/Legacy*.java'
+}
+sourceSets.main.resources.srcDir('../src/main/resources')
+sourceSets.test.java {
+    srcDir repository.dir('src/test/java')
+    srcDir '../src/test/java'
+    include 'dev/ae2lattice/server/OutputLedgerTest.java', 'dev/ae2lattice/server/LegacyCpuAccountingTest.java'
+}
+
+repositories { mavenCentral() }
+dependencies {
+    compileOnly 'org.jetbrains:annotations:24.1.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+test { useJUnitPlatform() }

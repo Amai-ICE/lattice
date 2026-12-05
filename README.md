@@ -77,6 +77,9 @@ JARs include the release, Minecraft version, and loader in their filenames. Arti
 `build/release-artifacts/`. Run Stonecutter switching and reset commands in
 their own Gradle invocation before building or committing.
 
+The in-progress Forge 1.16.5 and Cleanroom 1.12.2 checks are documented in
+[Legacy AE2 development probes](platforms/legacy/README.md).
+
 ## License
 
 MIT - see [LICENSE](LICENSE).

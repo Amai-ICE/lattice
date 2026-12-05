@@ -1,0 +1,48 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        maven { url = 'https://maven.minecraftforge.net' }
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:5.1.77'
+    }
+}
+
+apply plugin: 'java'
+apply plugin: 'net.minecraftforge.gradle'
+apply from: '../shared.gradle'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(8)
+
+minecraft {
+    mappings channel: 'official', version: '1.16.5'
+    runs {
+        server {
+            workingDirectory project.file('run/server')
+            arg '--nogui'
+            arg '-mixin.config=ae2lattice.legacy-probe.mixins.json'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile',
+                    layout.buildDirectory.file('createSrgToMcp/output.srg').get().asFile.absolutePath
+            mods {
+                ae2latticelegacyprobe { source sourceSets.main }
+            }
+        }
+    }
+}
+
+repositories {
+    maven {
+        url = 'https://www.cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
+}
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.16.5-36.2.34'
+    implementation fg.deobf('curse.maven:applied-energistics-2-223794:3608871')
+    implementation 'io.github.llamalad7:mixinextras-common:0.5.3'
+}
+
+tasks.matching { it.name == 'runServer' }.configureEach {
+    dependsOn 'createSrgToMcp'
+}

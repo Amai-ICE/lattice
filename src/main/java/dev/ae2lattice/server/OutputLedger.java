@@ -1,6 +1,7 @@
 package dev.ae2lattice.server;
 
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -35,8 +36,8 @@ final class OutputLedger<K, S> {
 
     void expect(S step, K key, long amount) {
         if (amount <= 0) return;
-        var queue = claims.computeIfAbsent(key, ignored -> new ArrayDeque<>());
-        var tail = queue.peekLast();
+        ArrayDeque<Claim<S>> queue = claims.computeIfAbsent(key, ignored -> new ArrayDeque<>());
+        Claim<S> tail = queue.peekLast();
         if (tail != null && tail.step.equals(step)) {
             tail.outstanding += amount;
         } else {
@@ -60,9 +61,9 @@ final class OutputLedger<K, S> {
             credit -= take;
         }
 
-        var queue = claims.get(key);
+        ArrayDeque<Claim<S>> queue = claims.get(key);
         while (retired > 0 && queue != null && !queue.isEmpty()) {
-            var head = queue.getFirst();
+            Claim<S> head = queue.getFirst();
             long release = Math.min(retired, head.outstanding);
             // Allocate the accepted portion first, then retire the rejected remainder.
             long take = Math.min(credit, release);
@@ -81,11 +82,11 @@ final class OutputLedger<K, S> {
     }
 
     long outstanding(S step, K key) {
-        return stepOutstanding.getOrDefault(step, Map.of()).getOrDefault(key, 0L);
+        return stepOutstanding.getOrDefault(step, Collections.emptyMap()).getOrDefault(key, 0L);
     }
 
     boolean hasOutstanding(S step) {
-        return !stepOutstanding.getOrDefault(step, Map.of()).isEmpty();
+        return !stepOutstanding.getOrDefault(step, Collections.emptyMap()).isEmpty();
     }
 
     long received(K key) {
@@ -93,7 +94,7 @@ final class OutputLedger<K, S> {
     }
 
     long received(S step, K key) {
-        return stepReceived.getOrDefault(step, Map.of()).getOrDefault(key, 0L);
+        return stepReceived.getOrDefault(step, Collections.emptyMap()).getOrDefault(key, 0L);
     }
 
     private void subtract(Map<K, Long> amounts, K key, long quantity) {

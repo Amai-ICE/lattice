@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.ae2lattice.mixin.legacy",
+  "plugin": "dev.ae2lattice.mixin.legacy.LegacyMixinBootstrap",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": ["LegacyCraftingCpuMixin", "LegacyCpuMenuAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}

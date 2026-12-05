@@ -1,0 +1,32 @@
+plugins {
+    id 'java'
+    id 'com.cleanroommc.cleanroomgradle'
+}
+apply from: '../shared.gradle'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+repositories {
+    ivy {
+        url = 'https://github.com/AE2-UEL/Applied-Energistics-2/releases/download'
+        patternLayout { artifact 'v[revision]/ae2-uel-v[revision]-dev.jar' }
+        metadataSources { artifact() }
+        content { includeModule 'appeng', 'ae2uel-dev' }
+    }
+}
+
+dependencies {
+    implementation cleanroom.userdev('0.7.14-alpha')
+    implementation 'appeng:ae2uel-dev:0.56.5'
+}
+
+cleanroom {
+    runs {
+        server {
+            configure {
+                systemProperty 'foundation.loadsall', 'true'
+                systemProperty 'fml.coreMods.load', 'dev.ae2lattice.legacy.ProbeCoremod'
+            }
+        }
+    }
+}
