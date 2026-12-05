@@ -23,7 +23,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 //?} else {
 /*
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
+
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
@@ -173,7 +173,7 @@ final class InventoryReader {
                     var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, endpoint.face());
                     //?} else {
                     /*
-                    var handler = endpointEntity.getCapability(ForgeCapabilities.ITEM_HANDLER, endpoint.face()).orElse(null);
+                    var handler = endpointEntity.getCapability(ForgeMachineCapabilities.items(), endpoint.face()).orElse(null);
                     *///?}
                     if (handler != null) fallback.items(handler);
                 }
@@ -182,7 +182,7 @@ final class InventoryReader {
                     var handler = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, endpoint.face());
                     //?} else {
                     /*
-                    var handler = endpointEntity.getCapability(ForgeCapabilities.FLUID_HANDLER, endpoint.face()).orElse(null);
+                    var handler = endpointEntity.getCapability(ForgeMachineCapabilities.fluids(), endpoint.face()).orElse(null);
                     *///?}
                     if (handler != null) fallback.fluids(handler);
                 }
@@ -232,8 +232,8 @@ final class InventoryReader {
             var fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, null);
             //?} else {
             /*
-            var items = be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
-            var fluids = be.getCapability(ForgeCapabilities.FLUID_HANDLER, null).orElse(null);
+            var items = be.getCapability(ForgeMachineCapabilities.items(), null).orElse(null);
+            var fluids = be.getCapability(ForgeMachineCapabilities.fluids(), null).orElse(null);
             *///?}
             if (items != null) b.items(items);
             if (fluids != null) b.fluids(fluids);

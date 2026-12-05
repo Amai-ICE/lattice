@@ -1,5 +1,6 @@
 package dev.ae2lattice.client;
 
+import dev.ae2lattice.TextComponents;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import dev.ae2lattice.Lattice;
@@ -94,7 +95,7 @@ public final class LatticeBench {
         private int oldLimit;
 
         BenchScreen() {
-            super(Component.translatable("gui.ae2lattice.bench.title"));
+            super(TextComponents.translatable("gui.ae2lattice.bench.title"));
         }
 
         private int initFrames;
@@ -104,11 +105,31 @@ public final class LatticeBench {
             if (phase >= 0 || initFrames > 0) return;
             initFrames = 1;
             var mc = Minecraft.getInstance();
+            //? if >=1.19 {
             oldVsync = mc.options.enableVsync().get();
+            //?} else {
+            /*
+            oldVsync = mc.options.enableVsync;
+            *///?}
+            //? if >=1.19 {
             oldLimit = mc.options.framerateLimit().get();
+            //?} else {
+            /*
+            oldLimit = mc.options.framerateLimit;
+            *///?}
+            //? if >=1.19 {
             mc.options.enableVsync().set(false);
+            //?} else {
+            /*
+            mc.options.enableVsync = false;
+            *///?}
             mc.getWindow().updateVsync(false);
+            //? if >=1.19 {
             mc.options.framerateLimit().set(260);
+            //?} else {
+            /*
+            mc.options.framerateLimit = 260;
+            *///?}
             mc.getWindow().setFramerateLimit(260);
             int bw = Integer.getInteger("ae2lattice.bench.w", 1920), bh = Integer.getInteger("ae2lattice.bench.h", 1080);
             org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), bw, bh);
@@ -171,8 +192,18 @@ public final class LatticeBench {
             var mc = Minecraft.getInstance();
             TreeOverlay.benchActive = false;
             TreeOverlay.benchLegacy = false;
+            //? if >=1.19 {
             mc.options.enableVsync().set(oldVsync);
+            //?} else {
+            /*
+            mc.options.enableVsync = oldVsync;
+            *///?}
+            //? if >=1.19 {
             mc.options.framerateLimit().set(oldLimit);
+            //?} else {
+            /*
+            mc.options.framerateLimit = oldLimit;
+            *///?}
             try {
                 Files.writeString(mc.gameDirectory.toPath().resolve("lattice-bench.txt"), out.toString());
             } catch (Exception ex) {
@@ -223,7 +254,7 @@ public final class LatticeBench {
                 d.structure.add(new SnapshotData.PatternInfo(id, List.of(new GenericStack(outKey, 1)), ins));
                 boolean busy = rnd.nextInt(3) == 0;
                 var m = new SnapshotData.MachineInfo(new BlockPos(id, 64, 0), Level.OVERWORLD.location(),
-                        new ItemStack(Items.BLAST_FURNACE), Component.translatable("gui.ae2lattice.bench.machine"),
+                        new ItemStack(Items.BLAST_FURNACE), TextComponents.translatable("gui.ae2lattice.bench.machine"),
                         busy ? SnapshotData.MachineState.WORKING : SnapshotData.MachineState.IDLE,
                         busy ? 40 + rnd.nextInt(100) : 0, busy ? 200 : 0, null,
                         SnapshotData.Target.THIS_STEP, ItemStack.EMPTY, List.of(), List.of(), null);

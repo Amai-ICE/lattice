@@ -30,10 +30,15 @@ public class Lattice {
 
     //? if >=1.21 {
     public Lattice(IEventBus modBus, ModContainer container) {
-    //?} else {
+    //?} else if >=1.19 {
     /*
     public Lattice(FMLJavaModLoadingContext container) {
         IEventBus modBus = container.getModEventBus();
+    *///?} else {
+    /*
+    public Lattice() {
+        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        var container = net.minecraftforge.fml.ModLoadingContext.get();
     *///?}
         container.registerConfig(ModConfig.Type.CLIENT, LatticeConfig.CLIENT_SPEC);
         container.registerConfig(ModConfig.Type.SERVER, LatticeConfig.SERVER_SPEC);

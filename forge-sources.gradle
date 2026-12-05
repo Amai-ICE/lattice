@@ -9,6 +9,7 @@ tasks.register('exportSources', Sync) {
     from(sourceSets.main.java) {
         exclude 'dev/ae2lattice/net/LatticeNetwork.java'
         exclude 'dev/ae2lattice/server/GregTechIngredient.java'
+        if (project.name == '1.18.2') exclude 'dev/ae2lattice/client/compat/**'
     }
     into layout.buildDirectory.dir('forge-sources')
 }

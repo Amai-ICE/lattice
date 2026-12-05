@@ -86,7 +86,13 @@ public final class ServerHooks {
         }
         if (tick % interval != 0) return;
 
+        //? if >=1.19 {
         var server = e.getServer();
+        //?} else {
+        /*
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        *///?}
         var it = SUBS.entrySet().iterator();
         while (it.hasNext()) {
             var entry = it.next();

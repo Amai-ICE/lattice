@@ -1,5 +1,6 @@
 package dev.ae2lattice.server;
 
+import dev.ae2lattice.TextComponents;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -175,7 +176,7 @@ final class SnapshotBuilder {
 
     private static net.minecraft.network.chat.Component cpuName(CraftingCPUCluster c) {
         var n = c.getName();
-        return n != null ? n : net.minecraft.network.chat.Component.translatable("gui.ae2lattice.cpu.another");
+        return n != null ? n : TextComponents.translatable("gui.ae2lattice.cpu.another");
     }
 
     /**

@@ -51,7 +51,7 @@ In singleplayer, just install it on the client.
 
 ## Building
 
-Use Java 21 for the root wrapper. Install Java 17 for the Minecraft 1.20.1 and 1.19.2
+Use Java 21 for the root wrapper. Install Java 17 for the Minecraft 1.20.1, 1.19.2, and 1.18.2
 Forge builds and set `FORGE_JAVA_HOME` to its installation path. Stonecutter
 uses 1.21.1 as the source-control version. The Forge tasks export the inactive
 target sources and invoke the separate Gradle 8.8 wrapper.
@@ -60,6 +60,7 @@ target sources and invoke the separate Gradle 8.8 wrapper.
 ./gradlew :1.21.1:build
 ./gradlew buildForge1201
 ./gradlew buildForge1192
+./gradlew buildForge1182
 ./gradlew buildAll
 ./gradlew checkAll
 ./gradlew collectReleaseArtifacts

@@ -12,8 +12,12 @@ import net.neoforged.neoforge.common.NeoForge;
 /*
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.minecraftforge.common.MinecraftForge;
+*///?}
+
+//? if >=1.19 <1.21 {
+/*
+import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 *///?}
 
 //? if >=1.21 {
@@ -33,11 +37,16 @@ public final class ClientInit {
         LatticeBench.init();
         //? if >=1.21 {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ClientState.reset());
-        //?} else {
+        //?} else if >=1.19 {
         /*
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ClientState.reset());
+        *///?} else {
+        /*
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggedOutEvent e) -> ClientState.reset());
         *///?}
+        //? if >=1.19 {
         modBus.addListener((RegisterClientTooltipComponentFactoriesEvent e) ->
                 e.register(IconLine.class, IconLine.Client::new));
+        //?}
     }
 }

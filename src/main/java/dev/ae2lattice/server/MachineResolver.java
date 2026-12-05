@@ -1,5 +1,6 @@
 package dev.ae2lattice.server;
 
+import dev.ae2lattice.TextComponents;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,7 +25,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
 //?} else {
 /*
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
+
 *///?}
 
 /**
@@ -86,8 +87,8 @@ public final class MachineResolver {
                             || level.getCapability(Capabilities.FluidHandler.BLOCK, adj, side) != null;
                     //?} else {
                     /*
-                    boolean accepts = abe.getCapability(ForgeCapabilities.ITEM_HANDLER, side).isPresent()
-                            || abe.getCapability(ForgeCapabilities.FLUID_HANDLER, side).isPresent();
+                    boolean accepts = abe.getCapability(ForgeMachineCapabilities.items(), side).isPresent()
+                            || abe.getCapability(ForgeMachineCapabilities.fluids(), side).isPresent();
                     *///?}
                     if (!accepts && !(includeDirectControllers && GregTech.isController(GregTech.machine(abe)))) {
                         continue;
@@ -168,7 +169,7 @@ public final class MachineResolver {
     private static Target unresolved(Level level, BlockPos endpoint, @Nullable Direction face,
             @Nullable BlockEntity entity) {
         return new Target(new Location(level.dimension(), endpoint.immutable()), face, null, ItemStack.EMPTY,
-                Component.empty(), true, new java.lang.ref.WeakReference<>(entity),
+                TextComponents.literal(""), true, new java.lang.ref.WeakReference<>(entity),
                 new java.lang.ref.WeakReference<>(null));
     }
 

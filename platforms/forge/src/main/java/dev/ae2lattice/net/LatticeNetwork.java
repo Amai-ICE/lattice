@@ -1,5 +1,7 @@
 package dev.ae2lattice.net;
 
+import java.util.Optional;
+
 import dev.ae2lattice.Lattice;
 import dev.ae2lattice.client.ClientState;
 import dev.ae2lattice.server.ServerHooks;
@@ -26,21 +28,23 @@ public final class LatticeNetwork {
     }
 
     public static void register() {
-        CHANNEL.messageBuilder(SubscribePacket.class, 0, NetworkDirection.PLAY_TO_SERVER)
-                .encoder((packet, buf) -> buf.writeBoolean(packet.subscribe()))
-                .decoder(buf -> new SubscribePacket(buf.readBoolean()))
-                .consumerMainThread((packet, context) -> {
-                    var player = context.get().getSender();
-                    if (player != null && CHANNEL.isRemotePresent(player.connection.connection)) {
-                        ServerHooks.setSubscribed(player, packet.subscribe());
-                    }
-                })
-                .add();
-        CHANNEL.messageBuilder(SnapshotPacket.class, 1, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((packet, buf) -> packet.data().write(buf))
-                .decoder(buf -> new SnapshotPacket(SnapshotData.read(buf)))
-                .consumerMainThread((packet, context) -> ClientState.accept(packet.data()))
-                .add();
+        CHANNEL.registerMessage(0, SubscribePacket.class, (packet, buf) -> buf.writeBoolean(packet.subscribe()),
+                buf -> new SubscribePacket(buf.readBoolean()), (packet, context) -> {
+                    var packetContext = context.get();
+                    packetContext.enqueueWork(() -> {
+                        var player = packetContext.getSender();
+                        if (player != null && CHANNEL.isRemotePresent(player.connection.connection)) {
+                            ServerHooks.setSubscribed(player, packet.subscribe());
+                        }
+                    });
+                    packetContext.setPacketHandled(true);
+                }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(1, SnapshotPacket.class, (packet, buf) -> packet.data().write(buf),
+                buf -> new SnapshotPacket(SnapshotData.read(buf)), (packet, context) -> {
+                    var packetContext = context.get();
+                    packetContext.enqueueWork(() -> ClientState.accept(packet.data()));
+                    packetContext.setPacketHandled(true);
+                }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendTo(ServerPlayer player, SnapshotData data) {

@@ -1,5 +1,6 @@
 package dev.ae2lattice.server;
 
+import dev.ae2lattice.TextComponents;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -128,7 +129,7 @@ final class MachineProbe {
         boolean gridEmpty = acc.lattice$getGrid().isEmpty();
         if (plan == null && gridEmpty) return Reading.of(MachineState.IDLE, 0, 0, null);
         if (!ma.isPowered()) {
-            return new Reading(MachineState.WAITING, 0, 0, Component.translatable("gui.ae2lattice.machine.no_power"), Set.of(), null, List.of(), null);
+            return new Reading(MachineState.WAITING, 0, 0, TextComponents.translatable("gui.ae2lattice.machine.no_power"), Set.of(), null, List.of(), null);
         }
         Set<Item> making = new LinkedHashSet<>();
         var out = plan == null ? null : plan.getPrimaryOutput();

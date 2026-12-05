@@ -6,6 +6,7 @@ import java.util.List;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Either;
+import dev.ae2lattice.client.IconLine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiComponent;
@@ -112,7 +113,7 @@ public final class GuiGraphics extends GuiComponent {
         var components = new ArrayList<ClientTooltipComponent>(elements.size());
         for (var element : elements) {
             components.add(element.map(formatted -> ClientTooltipComponent.create(
-                    net.minecraft.locale.Language.getInstance().getVisualOrder(formatted)), ClientTooltipComponent::create));
+                    net.minecraft.locale.Language.getInstance().getVisualOrder(formatted)), tooltip -> tooltip instanceof IconLine line ? new IconLine.Client(line) : ClientTooltipComponent.create(tooltip)));
         }
         int width = components.stream().mapToInt(component -> component.getWidth(font)).max().orElse(0);
         int height = components.stream().mapToInt(ClientTooltipComponent::getHeight).sum();

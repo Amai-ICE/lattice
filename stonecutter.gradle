@@ -10,7 +10,7 @@ def forgeWrapper = System.getProperty('os.name').startsWith('Windows')
 def forgeJavaHome = providers.environmentVariable('FORGE_JAVA_HOME')
         .orElse(providers.environmentVariable('JAVA_HOME_17_X64'))
 
-def forgeTargets = ['1.20.1': '1201', '1.19.2': '1192']
+def forgeTargets = ['1.20.1': '1201', '1.19.2': '1192', '1.18.2': '1182']
 forgeTargets.each { target, suffix ->
     [
             "buildForge${suffix}": 'build',

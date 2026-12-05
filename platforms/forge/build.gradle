@@ -8,7 +8,9 @@ def targets = [
         '1.20.1': [forge: '47.4.10', loader: 47, minecraftMax: '1.20.2', ae2: 'QRpVsqDI',
                    ae2Min: '15.4.12', ae2Max: '15.4.13', emi: '1.1.24+1.20.1', pack: 15],
         '1.19.2': [forge: '43.5.0', loader: 43, minecraftMax: '1.19.3', ae2: 'U8JDlAX0',
-                   ae2Min: '12.9.12', ae2Max: '12.9.13', emi: '1.1.24+1.19.2', pack: 9]
+                   ae2Min: '12.9.12', ae2Max: '12.9.13', emi: '1.1.24+1.19.2', pack: 9],
+        '1.18.2': [forge: '40.3.9', loader: 40, minecraftMax: '1.18.3', ae2: 'qBbqV301',
+                   ae2Min: '11.7.6', ae2Max: '11.7.7', pack: 8]
 ]
 def pins = targets[target]
 if (pins == null) throw new GradleException("Unsupported Forge build target ${target}")
@@ -73,7 +75,7 @@ dependencies {
     }
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
-    compileOnly "dev.emi:emi-forge:${pins.emi}:api"
+    if (pins.emi != null) compileOnly "dev.emi:emi-forge:${pins.emi}:api"
     compileOnly 'io.github.llamalad7:mixinextras-common:0.5.3'
     implementation 'io.github.llamalad7:mixinextras-forge:0.5.3'
     jarJar('io.github.llamalad7:mixinextras-forge:0.5.3') {
