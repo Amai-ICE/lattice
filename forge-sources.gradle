@@ -1,0 +1,9 @@
+plugins {
+    id 'java'
+}
+
+tasks.register('exportSources', Sync) {
+    description = 'Exports the inactive Minecraft 1.20.1 sources for the Forge build.'
+    from sourceSets.main.java
+    into layout.buildDirectory.dir('forge-sources')
+}

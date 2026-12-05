@@ -763,7 +763,7 @@ public final class TreeOverlay {
 
     private static MachineInfo selectedMachine(SnapshotData.PatternState step, MachineMatrix.Cell cell) {
         var options = cell.machines();
-        if (options.size() == 1) return options.getFirst();
+        if (options.size() == 1) return options.get(0);
         var model = ClientState.MODEL;
         if (selectionJobUid != model.jobUid) {
             selectedMachines.clear();
@@ -781,7 +781,7 @@ public final class TreeOverlay {
         for (var machine : options) if (machine.processingCompatibleRecipe()) return machine;
         for (var machine : options) if (machine.recipeCompatible()) return machine;
         var problem = model.hasProblem(step) ? step.problem() : null;
-        return problem != null && options.contains(problem) ? problem : options.getFirst();
+        return problem != null && options.contains(problem) ? problem : options.get(0);
     }
 
     private record PanelRequest(MachineInfo machine, SnapshotData.PatternState step, boolean forThisStep, boolean canSwitch) {}
