@@ -3,6 +3,9 @@ package dev.ae2lattice.server;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
 
 import appeng.api.storage.data.IAEItemStack;
 import net.minecraft.item.ItemStack;
@@ -28,16 +31,33 @@ public final class LegacyJobSnapshot {
         return finalOutput == null ? null : finalOutput.copy();
     }
 
+    public LegacyJobSnapshot withMachineReadings(Function<LegacyDeliveryEndpoint, LegacyMachineReading> probe) {
+        Map<LegacyDeliveryEndpoint, LegacyMachineReading> readings = new HashMap<>();
+        List<Step> sampled = new ArrayList<>(steps.size());
+        for (Step step : steps) {
+            LegacyDeliveryEndpoint endpoint = step.latestDelivery;
+            if (endpoint != null && !readings.containsKey(endpoint)) readings.put(endpoint, probe.apply(endpoint));
+            sampled.add(new Step(step.pattern, step.remainingRuns, step.inputs, step.outputs, endpoint,
+                    readings.get(endpoint)));
+        }
+        return new LegacyJobSnapshot(jobId, elapsedNanos, finalOutput, sampled);
+    }
+
     public static final class Step {
         public final long remainingRuns;
         public final List<Output> outputs;
+        @Nullable public final LegacyDeliveryEndpoint latestDelivery;
+        @Nullable public final LegacyMachineReading machine;
         private final ItemStack pattern;
         private final List<IAEItemStack> inputs;
 
-        Step(ItemStack pattern, long remainingRuns, List<IAEItemStack> inputs, List<Output> outputs) {
+        Step(ItemStack pattern, long remainingRuns, List<IAEItemStack> inputs, List<Output> outputs,
+                @Nullable LegacyDeliveryEndpoint latestDelivery, @Nullable LegacyMachineReading machine) {
             this.pattern = pattern.copy();
             this.inputs = copyStacks(inputs);
             this.remainingRuns = remainingRuns;
+            this.latestDelivery = latestDelivery;
+            this.machine = machine;
             this.outputs = Collections.unmodifiableList(new ArrayList<>(outputs));
         }
 

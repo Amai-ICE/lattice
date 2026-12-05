@@ -6,6 +6,7 @@ import java.util.Map;
 import appeng.api.config.Actionable;
 import dev.ae2lattice.server.LegacyCpuAccess;
 import dev.ae2lattice.server.LegacyCpuAccounting;
+import dev.ae2lattice.server.LegacyDeliveryEndpoint;
 import dev.ae2lattice.server.LegacyJobSnapshot;
 import dev.ae2lattice.server.LegacyTaskProgress;
 import appeng.api.networking.crafting.ICraftingLink;
@@ -42,6 +43,11 @@ abstract class LegacyCraftingCpuMixin implements LegacyCpuAccess {
 
     @Unique
     private LegacyCpuAccounting ae2lattice$ledger;
+
+    @Override
+    public void ae2lattice$recordDelivery(ICraftingPatternDetails pattern, LegacyDeliveryEndpoint endpoint) {
+        ae2lattice$activeLedger().recordDelivery(pattern, endpoint);
+    }
 
     @Override
     public LegacyJobSnapshot ae2lattice$snapshot() {

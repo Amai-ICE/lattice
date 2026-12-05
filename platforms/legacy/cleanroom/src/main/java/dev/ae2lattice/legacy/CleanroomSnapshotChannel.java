@@ -4,8 +4,10 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import appeng.me.cluster.implementations.CraftingCPUCluster;
+import dev.ae2lattice.server.LegacyCleanroomMachineProbe;
 import dev.ae2lattice.server.LegacyCpuAccess;
 import dev.ae2lattice.server.LegacyJobSnapshot;
 import dev.ae2lattice.server.LegacyMenuAccess;
@@ -26,9 +28,14 @@ import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import net.minecraftforge.fml.relauncher.Side;
 
 final class CleanroomSnapshotChannel {
-    private static final SimpleNetworkWrapper CHANNEL = NetworkRegistry.INSTANCE.newSimpleChannel("lattice_legacy2");
+    private static final SimpleNetworkWrapper CHANNEL = NetworkRegistry.INSTANCE.newSimpleChannel("lattice_legacy4");
     private static final Set<UUID> SUBSCRIPTIONS = new HashSet<>();
     private static int ticks;
+    private static Consumer<LegacyJobSnapshot> receiver = ignored -> {};
+
+    static void setReceiver(Consumer<LegacyJobSnapshot> snapshotReceiver) {
+        receiver = snapshotReceiver;
+    }
 
     static void register() {
         CHANNEL.registerMessage((packet, context) -> {
@@ -46,7 +53,7 @@ final class CleanroomSnapshotChannel {
         CHANNEL.registerMessage((packet, context) -> {
             if (context.side == Side.CLIENT) {
                 FMLCommonHandler.instance().getWorldThread(context.netHandler)
-                        .addScheduledTask(() -> CleanroomCraftingPreview.accept(packet.job));
+                        .addScheduledTask(() -> receiver.accept(packet.job));
             }
             return null;
         }, Snapshot.class, 1, Side.CLIENT);
@@ -70,7 +77,8 @@ final class CleanroomSnapshotChannel {
             CraftingCPUCluster cpu = ((LegacyMenuAccess) player.openContainer).ae2lattice$selectedCpu();
             LegacyJobSnapshot job = cpu == null ? null : ((LegacyCpuAccess) (Object) cpu).ae2lattice$snapshot();
             Snapshot packet = new Snapshot();
-            packet.job = job;
+            packet.job = job == null ? null : job.withMachineReadings(endpoint ->
+                    LegacyCleanroomMachineProbe.read(player.getServerWorld(), endpoint));
             CHANNEL.sendTo(packet, player);
         }
     }

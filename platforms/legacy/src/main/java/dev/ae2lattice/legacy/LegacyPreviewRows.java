@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.function.Function;
 
 import appeng.api.storage.data.IAEItemStack;
+import dev.ae2lattice.server.LegacyDeliveryEndpoint;
 import dev.ae2lattice.server.LegacyJobSnapshot;
+import dev.ae2lattice.server.LegacyMachineReading;
 import org.jetbrains.annotations.Nullable;
 
 final class LegacyPreviewRows {
@@ -29,6 +31,17 @@ final class LegacyPreviewRows {
         }
         for (LegacyJobSnapshot.Step step : job.steps) {
             result.rows.add(new Row(labels.format("gui.ae2lattice.node.pending", step.remainingRuns), 0xFFB8B8B8, 0));
+            LegacyDeliveryEndpoint endpoint = step.latestDelivery;
+            if (endpoint != null) {
+                result.rows.add(new Row(labels.format("gui.ae2lattice.machine.tooltip.position",
+                        endpoint.x, endpoint.y, endpoint.z, endpoint.dimension), 0xFFB8B8B8, 7));
+            }
+            LegacyMachineReading machine = step.machine;
+            if (machine != null) {
+                String state = machine.active ? "working" : machine.enabled ? "idle" : "suspended";
+                result.rows.add(new Row(labels.format("gui.ae2lattice.machine.state." + state),
+                        0xFFB8B8B8, 7));
+            }
             for (LegacyJobSnapshot.Output output : step.outputs) {
                 String text = labels.format("gui.ae2latticelegacyprobe.output", itemName.apply(output.key()),
                         output.received, output.outstanding);

@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import dev.ae2lattice.server.LegacyCpuAccess;
@@ -15,11 +16,9 @@ import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.event.server.FMLServerStoppedEvent;
 import net.minecraftforge.fml.network.NetworkDirection;
 import net.minecraftforge.fml.network.NetworkRegistry;
@@ -28,7 +27,7 @@ import net.minecraftforge.fml.network.simple.SimpleChannel;
 import net.minecraftforge.fml.server.ServerLifecycleHooks;
 
 final class ForgeSnapshotChannel {
-    private static final String PROTOCOL = "2";
+    private static final String PROTOCOL = "4";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("ae2latticelegacyprobe", "crafting"),
             () -> PROTOCOL, NetworkRegistry.acceptMissingOr(PROTOCOL), NetworkRegistry.acceptMissingOr(PROTOCOL));
@@ -36,6 +35,11 @@ final class ForgeSnapshotChannel {
     private static final Set<UUID> SUBSCRIPTIONS = new HashSet<>();
     private static final int UPDATE_INTERVAL = 4;
     private static int ticks;
+    private static Consumer<LegacyJobSnapshot> receiver = ignored -> {};
+
+    static void setReceiver(Consumer<LegacyJobSnapshot> snapshotReceiver) {
+        receiver = snapshotReceiver;
+    }
 
     static void register() {
         CHANNEL.registerMessage(0, Subscription.class, (packet, buffer) -> buffer.writeBoolean(packet.open),
@@ -56,8 +60,7 @@ final class ForgeSnapshotChannel {
         CHANNEL.registerMessage(1, Snapshot.class, (packet, buffer) -> LegacySnapshotCodec.write(buffer, packet.job),
                 buffer -> new Snapshot(LegacySnapshotCodec.read(buffer)), (packet, contextSupplier) -> {
                     net.minecraftforge.fml.network.NetworkEvent.Context context = contextSupplier.get();
-                    context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                            () -> () -> ForgeCraftingPreview.accept(packet.job)));
+                    context.enqueueWork(() -> receiver.accept(packet.job));
                     context.setPacketHandled(true);
                 }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 

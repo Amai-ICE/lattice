@@ -20,7 +20,10 @@ import appeng.me.helpers.MachineSource;
 import com.google.common.collect.ImmutableSet;
 import dev.ae2lattice.server.LegacyCpuAccess;
 import dev.ae2lattice.server.LegacyCpuAccounting;
+import dev.ae2lattice.server.LegacyDeliveryCapture;
+import dev.ae2lattice.server.LegacyDeliveryEndpoint;
 import dev.ae2lattice.server.LegacyJobSnapshot;
+import dev.ae2lattice.server.LegacyMachineReading;
 import dev.ae2lattice.server.LegacySnapshotCodec;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -86,12 +89,25 @@ final class CpuReturnFixture {
                     }
                 });
         LegacyCpuAccounting accounting = new LegacyCpuAccounting();
+        Object interfaceA = new Object();
+        Object interfaceB = new Object();
+        LegacyDeliveryEndpoint endpoint = new LegacyDeliveryEndpoint("fixture", 1, 2, 3);
+        try (LegacyDeliveryCapture outer = new LegacyDeliveryCapture(interfaceA)) {
+            try (LegacyDeliveryCapture inner = new LegacyDeliveryCapture(interfaceB)) {
+                LegacyDeliveryCapture.accepted(interfaceA, endpoint);
+                require(inner.endpoint() == null, "another medium must not receive the delivery");
+            }
+            LegacyDeliveryCapture.accepted(interfaceA, endpoint);
+            require(endpoint.equals(outer.endpoint()), "nested routing did not restore the outer capture");
+            accounting.recordDelivery(pattern, outer.endpoint());
+        }
         accounting.expect(pattern, item.copy().setStackSize(3));
         LegacyCpuAccounting.Return receipt = accounting.beginReturn(item);
         receipt.retire(2);
         receipt.accept(2, item.copy().setStackSize(1));
         receipt.settle();
         LegacyJobSnapshot snapshot = accounting.snapshot(Collections.singletonMap(pattern, 2L), 42, item);
+        snapshot = snapshot.withMachineReadings(pos -> new LegacyMachineReading(pos, true, true, 10, 40));
         ByteBuf buffer = Unpooled.buffer();
         try {
             LegacySnapshotCodec.write(buffer, snapshot);
@@ -100,7 +116,10 @@ final class CpuReturnFixture {
                     && item.equals(decoded.finalOutput()) && decoded.steps.size() == 1, "snapshot failed to round trip");
             LegacyJobSnapshot.Step step = decoded.steps.get(0);
             LegacyJobSnapshot.Output output = step.outputs.get(0);
-            require(step.remainingRuns == 2 && step.inputs().size() == 1 && output.outstanding == 1 && output.received == 1
+            require(step.machine != null && endpoint.equals(step.machine.machine) && step.machine.active
+                    && step.machine.progress == 10 && step.machine.maxProgress == 40, "snapshot changed machine state");
+            require(step.remainingRuns == 2 && endpoint.equals(step.latestDelivery) && step.inputs().size() == 1
+                    && output.outstanding == 1 && output.received == 1
                     && item.equals(output.key()) && !buffer.isReadable(), "snapshot changed output accounting");
         } finally {
             buffer.release();

@@ -19,7 +19,7 @@ platforms/legacy/forge/gradlew -p platforms/legacy/forge \
 platforms/legacy/cleanroom/gradlew -p platforms/legacy/cleanroom check
 ```
 
-Use `runServer` to verify the CPU, task progress and menu Mixins and run the
+Use `runServer` to verify the CPU, task progress, menu and dispatch Mixins and run the
 accounting and snapshot scenarios. The
 development server uses the build group's `run/server` directory for its
 EULA and server properties.
@@ -34,8 +34,9 @@ because AE2 can discard that operation's remainder. The two post-dispatch
 additions to the waiting list record real expected output and container items.
 
 Both loaders register a target-local snapshot channel and have a development
-crafting-menu preview. The next integration work covers delivery endpoint
-snapshots, shared graph rendering, and machine detail. The probes exercise the real CPU insertion and requester paths with unplaced
+crafting-menu preview. Accepted legacy interface dispatches report detached destination coordinates.
+Cleanroom additionally reads vanilla furnace progress in already loaded chunks.
+The next integration work covers shared graph rendering and machine detail. The probes exercise the real CPU insertion and requester paths with unplaced
 CPUs. The detached snapshot also round-trips through each target's AE2 stack
 codec.
 End-to-end legacy crafting, UI, and GTCEu machine behavior remain open.

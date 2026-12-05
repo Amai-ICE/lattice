@@ -17,6 +17,7 @@ public final class LegacyCpuAccounting {
 
     private final long jobId = NEXT_JOB_ID.incrementAndGet();
     private final Map<ICraftingPatternDetails, Set<IAEItemStack>> observedOutputs = new LinkedHashMap<>();
+    private final Map<ICraftingPatternDetails, LegacyDeliveryEndpoint> latestDelivery = new LinkedHashMap<>();
     private final OutputLedger<IAEItemStack, ICraftingPatternDetails> ledger = new OutputLedger<>();
 
     public void restoreOutstanding(IAEItemStack stack) {
@@ -37,10 +38,15 @@ public final class LegacyCpuAccounting {
         return ledger.received(key(stack));
     }
 
+    public void recordDelivery(ICraftingPatternDetails pattern, LegacyDeliveryEndpoint endpoint) {
+        latestDelivery.put(pattern, endpoint);
+    }
+
     public LegacyJobSnapshot snapshot(Map<ICraftingPatternDetails, Long> remainingRuns,
             long elapsedNanos, IAEItemStack finalOutput) {
         Set<ICraftingPatternDetails> patterns = new LinkedHashSet<>(remainingRuns.keySet());
         patterns.addAll(observedOutputs.keySet());
+        patterns.addAll(latestDelivery.keySet());
         ArrayList<LegacyJobSnapshot.Step> steps = new ArrayList<>(patterns.size());
         for (ICraftingPatternDetails pattern : patterns) {
             ArrayList<LegacyJobSnapshot.Output> outputs = new ArrayList<>();
@@ -52,7 +58,7 @@ public final class LegacyCpuAccounting {
                         ledger.received(pattern, key)));
             }
             steps.add(new LegacyJobSnapshot.Step(pattern.getPattern(), remainingRuns.getOrDefault(pattern, 0L),
-                    LegacyPatternStacks.inputs(pattern), outputs));
+                    LegacyPatternStacks.inputs(pattern), outputs, latestDelivery.get(pattern), null));
         }
         return new LegacyJobSnapshot(jobId, elapsedNanos, finalOutput, steps);
     }

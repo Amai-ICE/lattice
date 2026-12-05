@@ -7,12 +7,13 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.util.item.AEItemStack;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
+import java.nio.charset.StandardCharsets;
 import net.minecraft.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /** Target-local wire layout for detached legacy crafting job snapshots. */
 public final class LegacySnapshotCodec {
-    private static final int FORMAT = 2;
+    private static final int FORMAT = 4;
 
     public static void write(ByteBuf buffer, @Nullable LegacyJobSnapshot snapshot) {
         buffer.writeByte(FORMAT);
@@ -28,6 +29,8 @@ public final class LegacySnapshotCodec {
             List<IAEItemStack> inputs = step.inputs();
             buffer.writeInt(inputs.size());
             for (IAEItemStack input : inputs) LegacyStackCodec.write(buffer, input);
+            writeEndpoint(buffer, step.latestDelivery);
+            writeMachine(buffer, step.machine);
             buffer.writeInt(step.outputs.size());
             for (LegacyJobSnapshot.Output output : step.outputs) {
                 LegacyStackCodec.write(buffer, output.key());
@@ -54,6 +57,8 @@ public final class LegacySnapshotCodec {
             int inputCount = readCount(buffer, 1);
             List<IAEItemStack> inputs = new ArrayList<>(inputCount);
             for (int input = 0; input < inputCount; input++) inputs.add(LegacyStackCodec.read(buffer));
+            LegacyDeliveryEndpoint endpoint = readEndpoint(buffer);
+            LegacyMachineReading machine = readMachine(buffer);
             int outputCount = readCount(buffer, 2 * Long.BYTES + 1);
             List<LegacyJobSnapshot.Output> outputs = new ArrayList<>(outputCount);
             for (int output = 0; output < outputCount; output++) {
@@ -62,9 +67,48 @@ public final class LegacySnapshotCodec {
                 outputs.add(new LegacyJobSnapshot.Output(key, buffer.readLong(), buffer.readLong()));
             }
             steps.add(new LegacyJobSnapshot.Step(pattern == null ? ItemStack.EMPTY : pattern.createItemStack(),
-                    remaining, inputs, outputs));
+                    remaining, inputs, outputs, endpoint, machine));
         }
         return new LegacyJobSnapshot(id, elapsed, target, steps);
+    }
+
+    private static void writeMachine(ByteBuf buffer, @Nullable LegacyMachineReading reading) {
+        writeEndpoint(buffer, reading == null ? null : reading.machine);
+        if (reading != null) {
+            buffer.writeBoolean(reading.active);
+            buffer.writeBoolean(reading.enabled);
+            buffer.writeInt(reading.progress);
+            buffer.writeInt(reading.maxProgress);
+        }
+    }
+
+    @Nullable
+    private static LegacyMachineReading readMachine(ByteBuf buffer) {
+        LegacyDeliveryEndpoint endpoint = readEndpoint(buffer);
+        if (endpoint == null) return null;
+        return new LegacyMachineReading(endpoint, buffer.readBoolean(), buffer.readBoolean(),
+                buffer.readInt(), buffer.readInt());
+    }
+
+    private static void writeEndpoint(ByteBuf buffer, @Nullable LegacyDeliveryEndpoint endpoint) {
+        buffer.writeBoolean(endpoint != null);
+        if (endpoint == null) return;
+        byte[] dimension = endpoint.dimension.getBytes(StandardCharsets.UTF_8);
+        buffer.writeInt(dimension.length);
+        buffer.writeBytes(dimension);
+        buffer.writeInt(endpoint.x);
+        buffer.writeInt(endpoint.y);
+        buffer.writeInt(endpoint.z);
+    }
+
+    @Nullable
+    private static LegacyDeliveryEndpoint readEndpoint(ByteBuf buffer) {
+        if (!buffer.readBoolean()) return null;
+        int length = readCount(buffer, 1);
+        byte[] dimension = new byte[length];
+        buffer.readBytes(dimension);
+        return new LegacyDeliveryEndpoint(new String(dimension, StandardCharsets.UTF_8),
+                buffer.readInt(), buffer.readInt(), buffer.readInt());
     }
 
     private static int readCount(ByteBuf buffer, int minimumEntryBytes) {

@@ -12,6 +12,7 @@ public final class ProbeAssertions {
             throw new IllegalStateException("Lattice legacy CPU or menu Mixin missing");
         }
         try {
+            Class.forName("appeng.helpers.DualityInterface");
             Class<?> progress = Class.forName("appeng.me.cluster.implementations.CraftingCPUCluster$TaskProgress");
             if (!LegacyTaskProgress.class.isAssignableFrom(progress)) {
                 throw new IllegalStateException("Lattice legacy task progress Mixin missing");

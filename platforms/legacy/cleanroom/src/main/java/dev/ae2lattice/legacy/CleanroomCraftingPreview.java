@@ -11,24 +11,23 @@ import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.resources.I18n;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
-import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.common.network.FMLNetworkEvent;
 import org.lwjgl.input.Mouse;
 
-final class CleanroomCraftingPreview {
+@Mod.EventBusSubscriber(modid = "ae2latticelegacyprobe", value = Side.CLIENT)
+public final class CleanroomCraftingPreview {
     private static GuiScreen sourceScreen;
     private static GuiButton toggle;
     private static LegacyPreviewRows preview;
     private static boolean subscribed;
 
-    static void register() {
-        MinecraftForge.EVENT_BUS.register(CleanroomCraftingPreview.class);
-    }
-
     @SubscribeEvent
     public static void addToggle(GuiScreenEvent.InitGuiEvent.Post event) {
         if (!(event.getGui() instanceof GuiCraftingCPU) || !serverHasChannel()) return;
+        CleanroomSnapshotChannel.setReceiver(CleanroomCraftingPreview::accept);
         sourceScreen = event.getGui();
         toggle = new GuiButton(0x4C41, sourceScreen.width - 52, 4, 48, 18,
                 I18n.format("gui.ae2lattice.toggle.tree"));

@@ -9,9 +9,7 @@ import net.minecraft.item.Items;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.tileentity.TileEntityType;
 import net.minecraft.util.math.BlockPos;
-import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.event.server.FMLServerStartedEvent;
 import appeng.container.me.crafting.CraftingCPUContainer;
 import net.minecraftforge.fml.common.Mod;
@@ -22,7 +20,6 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 public final class CpuProbe {
     public CpuProbe() {
         ForgeSnapshotChannel.register();
-        DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> ForgeCraftingPreview::register);
         MinecraftForge.EVENT_BUS.addListener(this::checkReturns);
         FMLJavaModLoadingContext.get().getModEventBus().addListener(this::check);
     }

@@ -12,7 +12,6 @@ import net.minecraftforge.fml.common.event.FMLServerStartedEvent;
 import appeng.container.implementations.ContainerCraftingCPU;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
-import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 
 @Mod(modid = "ae2latticelegacyprobe", name = "Lattice legacy CPU development probe", version = "1",
@@ -40,7 +39,6 @@ public final class CpuProbe {
     @Mod.EventHandler
     public void check(FMLPreInitializationEvent event) {
         CleanroomSnapshotChannel.register();
-        if (event.getSide() == Side.CLIENT) CleanroomCraftingPreview.register();
         ProbeAssertions.verifyMixins(ContainerCraftingCPU.class);
     }
 
