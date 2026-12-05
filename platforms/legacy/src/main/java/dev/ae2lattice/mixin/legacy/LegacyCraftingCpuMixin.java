@@ -1,8 +1,13 @@
 package dev.ae2lattice.mixin.legacy;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import appeng.api.config.Actionable;
 import dev.ae2lattice.server.LegacyCpuAccess;
 import dev.ae2lattice.server.LegacyCpuAccounting;
+import dev.ae2lattice.server.LegacyJobSnapshot;
+import dev.ae2lattice.server.LegacyTaskProgress;
 import appeng.api.networking.crafting.ICraftingLink;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.networking.security.IActionSource;
@@ -31,13 +36,20 @@ abstract class LegacyCraftingCpuMixin implements LegacyCpuAccess {
     private IItemList<IAEItemStack> waitingFor;
 
     @Shadow private boolean isComplete;
+    @Shadow private IAEItemStack finalOutput;
+    @Shadow private Map<ICraftingPatternDetails, ?> tasks;
+    @Shadow public abstract long getElapsedTime();
 
     @Unique
     private LegacyCpuAccounting ae2lattice$ledger;
 
     @Override
-    public LegacyCpuAccounting ae2lattice$activeAccounting() {
-        return isComplete ? null : ae2lattice$activeLedger();
+    public LegacyJobSnapshot ae2lattice$snapshot() {
+        if (isComplete) return null;
+        Map<ICraftingPatternDetails, Long> remainingRuns = new LinkedHashMap<>();
+        tasks.forEach((pattern, progress) ->
+                remainingRuns.put(pattern, ((LegacyTaskProgress) progress).ae2lattice$remainingRuns()));
+        return ae2lattice$activeLedger().snapshot(remainingRuns, getElapsedTime(), finalOutput);
     }
 
     @Inject(method = "submitJob", at = @At("RETURN"))

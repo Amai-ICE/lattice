@@ -1,5 +1,14 @@
 package dev.ae2lattice.legacy;
 
+import appeng.api.util.WorldCoord;
+import appeng.crafting.CraftingLink;
+import appeng.me.cluster.implementations.CraftingCPUCluster;
+import appeng.tile.crafting.TileCraftingTile;
+import appeng.util.item.AEItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.fml.common.event.FMLServerStartedEvent;
 import appeng.container.implementations.ContainerCraftingCPU;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
@@ -7,6 +16,25 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 @Mod(modid = "ae2latticelegacyprobe", name = "Lattice legacy CPU development probe", version = "1",
         dependencies = "required-after:appliedenergistics2")
 public final class CpuProbe {
+    @Mod.EventHandler
+    public void checkReturns(FMLServerStartedEvent event) {
+        TileCraftingTile core = new TileCraftingTile() {
+            @Override public void saveChanges() {}
+        };
+        WorldCoord origin = new WorldCoord(0, 0, 0);
+        CpuReturnFixture.run(new CraftingCPUCluster(origin, origin), new CraftingCPUCluster(origin, origin), core,
+                AEItemStack.fromItemStack(new ItemStack(Items.IRON_INGOT)),
+                AEItemStack.fromItemStack(new ItemStack(Items.FLINT)),
+                (cpu, requester, id) -> {
+                    NBTTagCompound data = new NBTTagCompound();
+                    data.setString("CraftID", id);
+                    data.setBoolean("req", false);
+                    CraftingLink cpuLink = new CraftingLink(data, cpu);
+                    data.setBoolean("req", true);
+                    return CpuReturnFixture.attach(cpuLink, new CraftingLink(data, requester), id);
+                });
+    }
+
     @Mod.EventHandler
     public void check(FMLPreInitializationEvent event) {
         ProbeAssertions.verifyMixins(ContainerCraftingCPU.class);

@@ -19,7 +19,8 @@ platforms/legacy/forge/gradlew -p platforms/legacy/forge \
 platforms/legacy/cleanroom/gradlew -p platforms/legacy/cleanroom check
 ```
 
-Use `runServer` to assert that both required Mixins applied at runtime. The
+Use `runServer` to verify the CPU, task progress and menu Mixins and run the
+accounting and snapshot scenarios. The
 development server uses the build group's `run/server` directory for its
 EULA and server properties.
 
@@ -33,6 +34,7 @@ because AE2 can discard that operation's remainder. The two post-dispatch
 additions to the waiting list record real expected output and container items.
 
 The next integration work covers legacy job and delivery endpoint snapshots,
-loader-specific packets, and the crafting tree UI. The probes validate
-accounting in isolation and Mixin application during a real game startup.
+loader-specific packets, and the crafting tree UI. The probes exercise the real CPU insertion and requester paths with unplaced
+CPUs. The detached snapshot also round-trips through each target's AE2 stack
+codec.
 End-to-end legacy crafting, UI, and GTCEu machine behavior remain open.

@@ -1,10 +1,22 @@
 package dev.ae2lattice.server;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+
 import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.storage.data.IAEItemStack;
 
 /** Bridges legacy AE2 stack remainders into a per-CPU output ledger. */
 public final class LegacyCpuAccounting {
+    private static final AtomicLong NEXT_JOB_ID = new AtomicLong();
+
+    private final long jobId = NEXT_JOB_ID.incrementAndGet();
+    private final Map<ICraftingPatternDetails, Set<IAEItemStack>> observedOutputs = new LinkedHashMap<>();
     private final OutputLedger<IAEItemStack, ICraftingPatternDetails> ledger = new OutputLedger<>();
 
     public void restoreOutstanding(IAEItemStack stack) {
@@ -12,7 +24,9 @@ public final class LegacyCpuAccounting {
     }
 
     public void expect(ICraftingPatternDetails pattern, IAEItemStack stack) {
-        ledger.expect(pattern, key(stack), stack.getStackSize());
+        IAEItemStack outputKey = key(stack);
+        observedOutputs.computeIfAbsent(pattern, ignored -> new LinkedHashSet<>()).add(outputKey);
+        ledger.expect(pattern, outputKey, stack.getStackSize());
     }
 
     public Return beginReturn(IAEItemStack stack) {
@@ -21,6 +35,22 @@ public final class LegacyCpuAccounting {
 
     public long received(IAEItemStack stack) {
         return ledger.received(key(stack));
+    }
+
+    public LegacyJobSnapshot snapshot(Map<ICraftingPatternDetails, Long> remainingRuns,
+            long elapsedNanos, IAEItemStack finalOutput) {
+        Set<ICraftingPatternDetails> patterns = new LinkedHashSet<>(remainingRuns.keySet());
+        patterns.addAll(observedOutputs.keySet());
+        ArrayList<LegacyJobSnapshot.Step> steps = new ArrayList<>(patterns.size());
+        for (ICraftingPatternDetails pattern : patterns) {
+            ArrayList<LegacyJobSnapshot.Output> outputs = new ArrayList<>();
+            for (IAEItemStack key : observedOutputs.getOrDefault(pattern, Collections.emptySet())) {
+                outputs.add(new LegacyJobSnapshot.Output(key, ledger.outstanding(pattern, key),
+                        ledger.received(pattern, key)));
+            }
+            steps.add(new LegacyJobSnapshot.Step(pattern.getPattern(), remainingRuns.getOrDefault(pattern, 0L), outputs));
+        }
+        return new LegacyJobSnapshot(jobId, elapsedNanos, finalOutput, steps);
     }
 
     private static IAEItemStack key(IAEItemStack stack) {

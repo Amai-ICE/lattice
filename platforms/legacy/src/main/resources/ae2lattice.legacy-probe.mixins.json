@@ -4,6 +4,6 @@
   "package": "dev.ae2lattice.mixin.legacy",
   "plugin": "dev.ae2lattice.mixin.legacy.LegacyMixinBootstrap",
   "compatibilityLevel": "JAVA_8",
-  "mixins": ["LegacyCraftingCpuMixin", "LegacyCpuMenuAccessor"],
+  "mixins": ["LegacyCraftingCpuMixin", "LegacyCpuMenuAccessor", "LegacyTaskProgressAccessor"],
   "injectors": { "defaultRequire": 1 }
 }
