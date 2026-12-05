@@ -47,3 +47,18 @@ dependencies {
 tasks.matching { it.name == 'runServer' || it.name == 'runClient' }.configureEach {
     dependsOn 'createSrgToMcp'
 }
+
+base.archivesName = 'lattice-probe-forge-1.16.5'
+configurations {
+    embeddedMixinExtras
+}
+dependencies {
+    embeddedMixinExtras 'io.github.llamalad7:mixinextras-common:0.5.3'
+}
+jar {
+    manifest.attributes('MixinConfigs': 'ae2lattice.legacy-probe.mixins.json')
+    from({ configurations.embeddedMixinExtras.collect { zipTree(it) } }) {
+        include 'com/llamalad7/mixinextras/**'
+    }
+    finalizedBy 'reobfJar'
+}

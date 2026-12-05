@@ -23,3 +23,7 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
 }
 test { useJUnitPlatform() }
+
+def releaseProperties = new Properties()
+repository.file('gradle.properties').asFile.withInputStream { releaseProperties.load(it) }
+version = releaseProperties.getProperty('mod_version')

@@ -15,9 +15,14 @@ the path supplied to the Forge build.
 
 ```sh
 platforms/legacy/forge/gradlew -p platforms/legacy/forge \
-  -Porg.gradle.java.installations.paths=/path/to/jdk8 check
-platforms/legacy/cleanroom/gradlew -p platforms/legacy/cleanroom check
+  -Porg.gradle.java.installations.paths=/path/to/jdk8 build
+platforms/legacy/cleanroom/gradlew -p platforms/legacy/cleanroom build
 ```
+
+Each wrapper writes its reobfuscated probe JAR under its own `build/libs`.
+The Forge file is named `lattice-probe-forge-1.16.5-<version>.jar` and the
+Cleanroom file is named `lattice-probe-cleanroom-1.12.2-<version>.jar`.
+Cleanroom also produces an MCP development JAR with the `-mcp` classifier.
 
 Use `runServer` to verify the CPU, task progress, menu and dispatch Mixins and run the
 accounting and snapshot scenarios. The

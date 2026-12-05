@@ -55,3 +55,10 @@ processResources {
     dependsOn tasks.named('generateLegacyLanguages')
     from generatedLanguages
 }
+
+base.archivesName = 'lattice-probe-cleanroom-1.12.2'
+jar {
+    manifest.attributes(
+            'FMLCorePlugin': 'dev.ae2lattice.legacy.ProbeCoremod',
+            'FMLCorePluginContainsFMLMod': 'true')
+}
